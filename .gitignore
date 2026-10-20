@@ -53,3 +53,7 @@ mlartifacts/
 *.egg-info/
 dist/
 build/
+
+# Database files
+*.db
+*.sqlite3

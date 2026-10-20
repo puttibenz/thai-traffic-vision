@@ -1,0 +1,6 @@
+﻿scene_id,line_id,direction,class,count
+scene_01_cctv,line_main,inbound,car,25
+scene_01_cctv,line_main,inbound,motorcycle,18
+scene_01_cctv,line_main,inbound,pickup,12
+scene_01_cctv,line_main,inbound,truck,3
+scene_01_cctv,line_main,inbound,bus,1
