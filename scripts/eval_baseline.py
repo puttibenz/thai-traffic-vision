@@ -1,5 +1,7 @@
 """Script to evaluate the COCO Pretrained YOLO11n Baseline (EXP-001).
 
+Uses custom detection core and metrics from `src.core.geometry` and `src.detection.metrics`.
+
 Measures:
 1. 5-Class Native Detection Metrics (car, motorcycle, pickup, truck, bus)
 2. 4-Class Mapped Detection Metrics (pickup mapped to car/truck)
@@ -21,6 +23,9 @@ import torch
 from tqdm import tqdm
 from ultralytics import YOLO
 
+from src.core.geometry import cxcywh_to_xyxy
+from src.detection.metrics import compute_map, evaluate_class_ap
+
 TARGET_CLASSES = ["car", "motorcycle", "pickup", "truck", "bus"]
 
 # COCO to Native 5-Class mapping
@@ -31,121 +36,6 @@ COCO_TO_NATIVE = {
     7: 3,  # COCO truck -> truck
     5: 4,  # COCO bus -> bus
 }
-
-
-def box_iou_xywh(box1: np.ndarray, box2: np.ndarray) -> np.ndarray:
-    """Compute IoU between two sets of boxes in xywh format (normalized)."""
-    # Convert xywh to xyxy
-    b1_x1, b1_x2 = box1[:, 0] - box1[:, 2] / 2, box1[:, 0] + box1[:, 2] / 2
-    b1_y1, b1_y2 = box1[:, 1] - box1[:, 3] / 2, box1[:, 1] + box1[:, 3] / 2
-    b2_x1, b2_x2 = box2[:, 0] - box2[:, 2] / 2, box2[:, 0] + box2[:, 2] / 2
-    b2_y1, b2_y2 = box2[:, 1] - box2[:, 3] / 2, box2[:, 1] + box2[:, 3] / 2
-
-    # Intersection
-    inter_x1 = np.maximum(b1_x1[:, None], b2_x1)
-    inter_y1 = np.maximum(b1_y1[:, None], b2_y1)
-    inter_x2 = np.minimum(b1_x2[:, None], b2_x2)
-    inter_y2 = np.minimum(b1_y2[:, None], b2_y2)
-
-    inter_w = np.maximum(0.0, inter_x2 - inter_x1)
-    inter_h = np.maximum(0.0, inter_y2 - inter_y1)
-    inter_area = inter_w * inter_h
-
-    # Union
-    b1_area = (b1_x2 - b1_x1) * (b1_y2 - b1_y1)
-    b2_area = (b2_x2 - b2_x1) * (b2_y2 - b2_y1)
-    union_area = b1_area[:, None] + b2_area - inter_area
-
-    return np.where(union_area > 0, inter_area / union_area, 0.0)
-
-
-def compute_ap_101(recalls: np.ndarray, precisions: np.ndarray) -> float:
-    """Compute COCO 101-point interpolated Average Precision."""
-    if len(recalls) == 0:
-        return 0.0
-    r_points = np.linspace(0.0, 1.0, 101)
-    p_interp = []
-    for r in r_points:
-        prec_valid = precisions[recalls >= r]
-        p_interp.append(np.max(prec_valid) if len(prec_valid) > 0 else 0.0)
-    return float(np.mean(p_interp))
-
-
-def evaluate_detection(
-    ground_truths: dict[str, list[tuple[int, list[float]]]],
-    predictions: dict[str, list[tuple[int, float, list[float]]]],
-    num_classes: int,
-    iou_thresholds: list[float],
-) -> dict[str, dict[str, float]]:
-    """Evaluate detection metrics across IoU thresholds."""
-    metrics: dict[str, dict[str, float]] = {}
-
-    for cls_id in range(num_classes):
-        cls_name = TARGET_CLASSES[cls_id] if cls_id < len(TARGET_CLASSES) else f"class_{cls_id}"
-        n_gt = sum(sum(1 for c, _ in gts if c == cls_id) for gts in ground_truths.values())
-
-        if n_gt == 0:
-            metrics[cls_name] = {"ap50": 0.0, "ap50_95": 0.0, "precision": 0.0, "recall": 0.0}
-            continue
-
-        # Collect all predictions for this class across images
-        cls_preds: list[tuple[str, float, list[float]]] = []
-        for img_id, preds in predictions.items():
-            for p_cls, p_conf, p_box in preds:
-                if p_cls == cls_id:
-                    cls_preds.append((img_id, p_conf, p_box))
-
-        if not cls_preds:
-            metrics[cls_name] = {"ap50": 0.0, "ap50_95": 0.0, "precision": 0.0, "recall": 0.0}
-            continue
-
-        # Sort by confidence descending
-        cls_preds.sort(key=lambda x: x[1], reverse=True)
-
-        ap_list = []
-        rec50, prec50 = 0.0, 0.0
-
-        for iou_thr in iou_thresholds:
-            tp = np.zeros(len(cls_preds))
-            fp = np.zeros(len(cls_preds))
-            detected_gt: dict[str, set[int]] = {img_id: set() for img_id in ground_truths}
-
-            for pred_idx, (img_id, _, p_box) in enumerate(cls_preds):
-                img_gts = [box for c, box in ground_truths.get(img_id, []) if c == cls_id]
-                if not img_gts:
-                    fp[pred_idx] = 1.0
-                    continue
-
-                ious = box_iou_xywh(np.array([p_box]), np.array(img_gts))[0]
-                best_gt_idx = int(np.argmax(ious))
-                best_iou = float(ious[best_gt_idx])
-
-                if best_iou >= iou_thr and best_gt_idx not in detected_gt[img_id]:
-                    tp[pred_idx] = 1.0
-                    detected_gt[img_id].add(best_gt_idx)
-                else:
-                    fp[pred_idx] = 1.0
-
-            tp_cum = np.cumsum(tp)
-            fp_cum = np.cumsum(fp)
-            recalls = tp_cum / n_gt
-            precisions = tp_cum / np.maximum(tp_cum + fp_cum, 1e-6)
-
-            ap = compute_ap_101(recalls, precisions)
-            ap_list.append(ap)
-
-            if abs(iou_thr - 0.50) < 1e-4:
-                rec50 = float(recalls[-1]) if len(recalls) > 0 else 0.0
-                prec50 = float(precisions[-1]) if len(precisions) > 0 else 0.0
-
-        metrics[cls_name] = {
-            "ap50": float(ap_list[0]),
-            "ap50_95": float(np.mean(ap_list)),
-            "precision": prec50,
-            "recall": rec50,
-        }
-
-    return metrics
 
 
 def benchmark_speed(
@@ -189,6 +79,72 @@ def benchmark_speed(
     return {"fps": float(fps), "latency_ms": float(latency_ms)}
 
 
+def run_detection_evaluation(
+    gt_dict: dict[str, list[tuple[int, list[float]]]],
+    preds_dict: dict[str, list[tuple[int, float, list[float]]]],
+    num_classes: int = 5,
+) -> dict[str, dict[str, float]]:
+    """Evaluate detection metrics for all classes using src.detection.metrics."""
+    metrics: dict[str, dict[str, float]] = {}
+
+    # Map string image stems to integer indices for consistent typing (int64)
+    img_to_idx: dict[str, int] = {img_id: idx for idx, img_id in enumerate(gt_dict.keys())}
+
+    for cls_id in range(num_classes):
+        cls_name = TARGET_CLASSES[cls_id]
+
+        p_boxes: list[list[float]] = []
+        p_scores: list[float] = []
+        p_imgs: list[int] = []
+        gt_boxes_per_img: dict[int, np.ndarray] = {}
+        total_gt = 0
+
+        for img_id, gts in gt_dict.items():
+            img_idx = img_to_idx[img_id]
+            cls_gts = [box for c, box in gts if c == cls_id]
+            gt_boxes_per_img[img_idx] = (
+                np.array(cls_gts, dtype=np.float32)
+                if cls_gts
+                else np.zeros((0, 4), dtype=np.float32)
+            )
+            total_gt += len(cls_gts)
+
+        for img_id, preds in preds_dict.items():
+            img_idx = img_to_idx.get(img_id, -1)
+            for p_cls, p_conf, p_box in preds:
+                if p_cls == cls_id:
+                    p_boxes.append(p_box)
+                    p_scores.append(p_conf)
+                    p_imgs.append(img_idx)
+
+        p_boxes_arr = (
+            np.array(p_boxes, dtype=np.float32)
+            if p_boxes
+            else np.zeros((0, 4), dtype=np.float32)
+        )
+        p_scores_arr = (
+            np.array(p_scores, dtype=np.float32)
+            if p_scores
+            else np.zeros((0,), dtype=np.float32)
+        )
+        p_imgs_arr = (
+            np.array(p_imgs, dtype=np.int64)
+            if p_imgs
+            else np.zeros((0,), dtype=np.int64)
+        )
+
+        cls_metric = evaluate_class_ap(
+            pred_boxes_all=p_boxes_arr,
+            pred_scores_all=p_scores_arr,
+            pred_img_indices=p_imgs_arr,
+            gt_boxes_per_img=gt_boxes_per_img,
+            num_total_gt=total_gt,
+        )
+        metrics[cls_name] = cls_metric
+
+    return metrics
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate YOLO11n Baseline (EXP-001)")
     parser.add_argument("--eval-dir", type=Path, default=Path("data/eval/det_eval"))
@@ -220,7 +176,7 @@ def main() -> None:
 
     print(f"[*] Evaluating on {len(image_files)} frames from {args.eval_dir}...")
 
-    # Load Ground Truth
+    # Load Ground Truth and convert cxcywh to xyxy
     gt_native: dict[str, list[tuple[int, list[float]]]] = {}
     gt_mapped: dict[str, list[tuple[int, list[float]]]] = {}
 
@@ -236,12 +192,14 @@ def main() -> None:
                     continue
                 parts = line.split()
                 cls_id = int(parts[0])
-                box = [float(x) for x in parts[1:5]]
-                gt_native[img_id].append((cls_id, box))
+                cxcywh = np.array([float(x) for x in parts[1:5]], dtype=np.float32)
+                box_xyxy = cxcywh_to_xyxy(cxcywh).tolist()
+
+                gt_native[img_id].append((cls_id, box_xyxy))
 
                 # For 4-Class Mapped: map pickup (2) -> car (0)
                 mapped_cls = 0 if cls_id == 2 else cls_id
-                gt_mapped[img_id].append((mapped_cls, box))
+                gt_mapped[img_id].append((mapped_cls, box_xyxy))
 
     # Run Predictions
     preds_native: dict[str, list[tuple[int, float, list[float]]]] = {}
@@ -265,22 +223,21 @@ def main() -> None:
             if coco_cls not in COCO_TO_NATIVE:
                 continue
             conf = float(box.conf.item())
-            xywh = box.xywhn[0].tolist()
+            cxcywh = box.xywhn[0].cpu().numpy().astype(np.float32)
+            xyxy = cxcywh_to_xyxy(cxcywh).tolist()
 
             target_cls = COCO_TO_NATIVE[coco_cls]
-            preds_native[img_id].append((target_cls, conf, xywh))
+            preds_native[img_id].append((target_cls, conf, xyxy))
 
             mapped_cls = 0 if target_cls == 2 else target_cls
-            preds_mapped[img_id].append((mapped_cls, conf, xywh))
+            preds_mapped[img_id].append((mapped_cls, conf, xyxy))
 
-    iou_thresholds = [round(x, 2) for x in np.linspace(0.50, 0.95, 10)]
+    # Compute Metrics using src.detection.metrics
+    print("[*] Computing 5-Class Native Metrics (via src.detection.metrics)...")
+    native_metrics = run_detection_evaluation(gt_native, preds_native, 5)
 
-    # Compute Metrics
-    print("[*] Computing 5-Class Native Metrics...")
-    native_metrics = evaluate_detection(gt_native, preds_native, 5, iou_thresholds)
-
-    print("[*] Computing 4-Class Mapped Metrics...")
-    mapped_metrics = evaluate_detection(gt_mapped, preds_mapped, 5, iou_thresholds)
+    print("[*] Computing 4-Class Mapped Metrics (via src.detection.metrics)...")
+    mapped_metrics = run_detection_evaluation(gt_mapped, preds_mapped, 5)
 
     # Benchmark Speed
     speed_metrics = {"fps": 0.0, "latency_ms": 0.0}
@@ -288,14 +245,13 @@ def main() -> None:
         print(f"[*] Benchmarking throughput on {args.video_benchmark}...")
         speed_metrics = benchmark_speed(model, args.video_benchmark, device=device)
 
-    # Calculate overall mAPs
-    native_map50 = float(np.mean([m["ap50"] for m in native_metrics.values()]))
-    native_map50_95 = float(np.mean([m["ap50_95"] for m in native_metrics.values()]))
+    # Calculate overall mAPs with compute_map
+    native_map50, native_map50_95 = compute_map(native_metrics, ignore_empty_gt=False)
 
-    # For mapped, exclude pickup (class 2) from calculation
     mapped_valid_classes = [c for c in TARGET_CLASSES if c != "pickup"]
-    mapped_map50 = float(np.mean([mapped_metrics[c]["ap50"] for c in mapped_valid_classes]))
-    mapped_map50_95 = float(np.mean([mapped_metrics[c]["ap50_95"] for c in mapped_valid_classes]))
+    mapped_map50, mapped_map50_95 = compute_map(
+        mapped_metrics, classes_to_include=mapped_valid_classes, ignore_empty_gt=False
+    )
 
     results_data = {
         "experiment_id": "EXP-001",
@@ -322,7 +278,7 @@ def main() -> None:
 
     # Log to MLflow
     mlflow.set_experiment("ThaiTraffic-Detection")
-    with mlflow.start_run(run_name="EXP-001-baseline-yolo11n"):
+    with mlflow.start_run(run_name="EXP-001-baseline-yolo11n-refactored"):
         mlflow.log_param("model", args.model)
         mlflow.log_param("device", device)
         mlflow.log_param("eval_frames", len(image_files))
@@ -338,7 +294,7 @@ def main() -> None:
 
     # Pretty Print Summary
     print("\n" + "=" * 65)
-    print("        EXP-001: BASELINE EVALUATION REPORT (YOLO11n)")
+    print("        EXP-001: BASELINE EVALUATION REPORT (REFACTORED)")
     print("=" * 65)
     print(f"Device: {results_data['gpu_name']} | Frames: {len(image_files)}")
     fps_val = speed_metrics["fps"]
