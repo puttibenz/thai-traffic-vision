@@ -15,3 +15,24 @@ stages:
     metrics:
       - docs/experiments/EDA-week03-results.json:
           cache: false
+
+  train_det:
+    cmd: uv run python scripts/train_det.py --model yolo11s.pt --name yolo11s_thai_v2_balanced --export-weights models/yolo11s_thai_v2.pt --epochs 50 --batch 16 --patience 15 --imgsz 640 --mosaic 0.3 --close-mosaic 20 --scale 0.7 --cls 1.0
+    deps:
+      - scripts/train_det.py
+      - configs/data/vehicles.yaml
+      - data/processed/vehicles
+    outs:
+      - models/yolo11s_thai_v2.pt
+
+  eval_det:
+    cmd: uv run python scripts/eval_det.py --models yolo11n.pt models/yolo11n_thai_v1.pt models/yolo11s_thai_v1.pt models/yolo11s_thai_v2.pt --split dev --output-json docs/experiments/EXP-002-dev-results.json
+    deps:
+      - scripts/eval_det.py
+      - src/core/geometry.py
+      - src/detection/metrics.py
+      - data/processed/vehicles/dev
+      - models/yolo11s_thai_v2.pt
+    metrics:
+      - docs/experiments/EXP-002-dev-results.json:
+          cache: false

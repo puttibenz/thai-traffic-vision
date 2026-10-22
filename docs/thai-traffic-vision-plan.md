@@ -284,10 +284,10 @@ def compute_ap(recall: np.ndarray, precision: np.ndarray) -> float: ...         
 
 #### Week 4 — Fine-tune YOLO11 + Error Analysis เชิงวิศวกรรม
 **เป้าหมาย:** ยกระดับความแม่นยำในการตรวจจับรถไทย (โดยเฉพาะ `motorcycle` และ `pickup`) และฝึกกระบวนการทำ Error-driven Iteration
-- [ ] เทรน `yolo11n` และ `yolo11s` บนชุดข้อมูลไทย (`imgsz=640`, เปิด AMP, ปรับ batch size ให้เหมาะกับ VRAM 8GB) พร้อมบันทึก Hyperparameters, DVC data hash และ Metrics ลง MLflow
-- [ ] บันทึก **EXP-002:** ตารางเปรียบเทียบ `COCO Baseline` vs `Fine-tuned YOLO11n` vs `Fine-tuned YOLO11s` บน `det_eval (dev)` ทั้ง mAP@50, mAP@50-95, AP รายคลาส และความเร็ว (FPS)
-- [ ] **Systematic Error Analysis:** ดึงภาพที่เกิด False Positive / False Negative สูงสุดอย่างน้อย 50 ตัวอย่างมาจัดหมวดหมู่สาเหตุ (เช่น มอเตอร์ไซค์ซ้อนกัน/ถูกบัง, กล่องเล็กไกลกล้อง, สับสน `car` กับ `pickup`, แสงสะท้อน/กลางคืนใน `stress_eval`)
-- [ ] ทดลองแก้ปัญหาจาก Error Analysis อย่างน้อย 1 การทดลอง (เช่น เทียบ `imgsz=960` บน RTX 2070/Kaggle, ปรับ Augmentation Mosaic/Scale/HSV, หรือลอง SAHI Tiling สำหรับฉากมุมสูง)
+- [x] เทรน `yolo11n` และ `yolo11s` บนชุดข้อมูลไทย (`imgsz=640`, เปิด AMP, ปรับ batch size ให้เหมาะกับ VRAM 8GB) พร้อมบันทึก Hyperparameters, DVC data hash และ Metrics ลง MLflow
+- [x] บันทึก **EXP-002:** ตารางเปรียบเทียบ `COCO Baseline` vs `Fine-tuned YOLO11n` vs `Fine-tuned YOLO11s` บน `det_eval (dev)` ทั้ง mAP@50, mAP@50-95, AP รายคลาส และความเร็ว (FPS)
+- [x] **Systematic Error Analysis:** ดึงภาพที่เกิด False Positive / False Negative สูงสุดอย่างน้อย 50 ตัวอย่างมาจัดหมวดหมู่สาเหตุ (เช่น มอเตอร์ไซค์ซ้อนกัน/ถูกบัง, กล่องเล็กไกลกล้อง, สับสน `car` กับ `pickup`, แสงสะท้อน/กลางคืนใน `stress_eval`)
+- [x] ทดลองแก้ปัญหาจาก Error Analysis อย่างน้อย 1 การทดลอง (เช่น เทียบ `imgsz=960` บน RTX 2070/Kaggle, ปรับ Augmentation Mosaic/Scale/HSV, หรือลอง SAHI Tiling สำหรับฉากมุมสูง)
 
 **Self-test:** สัญญาณของ Overfitting ในงาน Object Detection ดูจากกราฟใดบ้าง? ทำไมการสุ่มแบ่ง Train/Test แบบ Random Frame จากวิดีโอเดียวกันถึงทำให้ค่า mAP สูงหลอกตา?
 **Exit Criteria:** ได้ AP@50 ของ `motorcycle` และ `pickup` ≥ 0.80 บน `dev` (หรือมี EXP วิเคราะห์ข้อจำกัดอย่างละเอียด), วัดผลครั้งสุดท้ายบน `test` set, ติด tag `v0.1-detector`
