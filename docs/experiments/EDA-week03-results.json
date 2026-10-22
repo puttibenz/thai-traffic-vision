@@ -1,0 +1,104 @@
+{
+  "generated_at": "2026-10-22",
+  "annotation_status": "draft_unverified_in_cvat (requires 100% manual review in CVAT before official evaluation)",
+  "overall": {
+    "total_images": 719,
+    "total_boxes": 16047
+  },
+  "splits": {
+    "train": {
+      "num_images": 239,
+      "total_boxes": 10755,
+      "class_counts": {
+        "car": 7632,
+        "motorcycle": 1094,
+        "pickup": 1021,
+        "truck": 816,
+        "bus": 192
+      },
+      "class_percentages": {
+        "car": 70.96,
+        "motorcycle": 10.17,
+        "pickup": 9.49,
+        "truck": 7.59,
+        "bus": 1.79
+      },
+      "box_sizes": {
+        "small": 8784,
+        "medium": 1783,
+        "large": 188
+      },
+      "box_size_percentages": {
+        "small": 81.67,
+        "medium": 16.58,
+        "large": 1.75
+      },
+      "scenes": [
+        "ext_roboflow"
+      ],
+      "dropped_duplicates": 47
+    },
+    "dev": {
+      "num_images": 240,
+      "total_boxes": 3837,
+      "class_counts": {
+        "car": 2454,
+        "motorcycle": 1257,
+        "pickup": 94,
+        "truck": 19,
+        "bus": 13
+      },
+      "class_percentages": {
+        "car": 63.96,
+        "motorcycle": 32.76,
+        "pickup": 2.45,
+        "truck": 0.5,
+        "bus": 0.34
+      },
+      "box_sizes": {
+        "small": 26,
+        "medium": 1878,
+        "large": 1933
+      },
+      "box_size_percentages": {
+        "small": 0.68,
+        "medium": 48.94,
+        "large": 50.38
+      },
+      "scenes": [
+        "scene_01_cctv"
+      ]
+    },
+    "test": {
+      "num_images": 240,
+      "total_boxes": 1455,
+      "class_counts": {
+        "car": 464,
+        "motorcycle": 660,
+        "pickup": 121,
+        "truck": 75,
+        "bus": 135
+      },
+      "class_percentages": {
+        "car": 31.89,
+        "motorcycle": 45.36,
+        "pickup": 8.32,
+        "truck": 5.15,
+        "bus": 9.28
+      },
+      "box_sizes": {
+        "small": 85,
+        "medium": 837,
+        "large": 533
+      },
+      "box_size_percentages": {
+        "small": 5.84,
+        "medium": 57.53,
+        "large": 36.63
+      },
+      "scenes": [
+        "scene_02_gate"
+      ]
+    }
+  }
+}

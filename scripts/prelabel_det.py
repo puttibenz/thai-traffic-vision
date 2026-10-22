@@ -1,8 +1,9 @@
 """Script to sample video frames and generate draft bounding boxes using YOLO11x.
 
-This script implements model-assisted pre-labeling for Week 1 (det_eval v0).
+This script implements model-assisted pre-labeling for Week 1 (det_eval v0)
+and Week 3 (det_eval v1 with expanded 480 frames + pickup draft assistance).
 It extracts evenly spaced frames from raw video scenes and uses YOLO11x (COCO pretrained)
-to generate draft annotations in standard YOLO format for human verification in CVAT/Label Studio.
+plus pickup-heuristic assistance to generate draft annotations in standard YOLO format.
 """
 
 from __future__ import annotations
@@ -15,18 +16,11 @@ import torch
 from tqdm import tqdm
 from ultralytics import YOLO
 
-# 5 target classes for ThaiTraffic Vision (DEC-002)
-TARGET_CLASSES = ["car", "motorcycle", "pickup", "truck", "bus"]
-
-# COCO class IDs to target class IDs mapping
-# Note: COCO does not have 'pickup'. Pre-labeled pickups will appear as 'car' or 'truck',
-# and must be manually corrected to 'pickup' (ID 2) during human inspection.
-COCO_TO_TARGET = {
-    2: 0,  # car -> car
-    3: 1,  # motorcycle -> motorcycle
-    7: 3,  # truck -> truck
-    5: 4,  # bus -> bus
-}
+from src.detection.dataset_utils import (
+    COCO_TO_TARGET,
+    TARGET_CLASSES,
+    infer_pickup_candidate,
+)
 
 
 def sample_frame_indices(total_frames: int, num_samples: int) -> list[int]:
@@ -44,6 +38,7 @@ def process_scene(
     num_samples: int,
     conf_threshold: float,
     device: str,
+    assist_pickup: bool = True,
 ) -> tuple[int, dict[str, int]]:
     """Extract frames and generate draft labels for a single scene."""
     video_files = list(scene_dir.glob("*.mp4")) + list(scene_dir.glob("*.avi"))
@@ -69,6 +64,14 @@ def process_scene(
     images_dir.mkdir(parents=True, exist_ok=True)
     labels_dir.mkdir(parents=True, exist_ok=True)
 
+    # Clean existing old frames for this specific scene to prevent index mixing
+    old_images = list(images_dir.glob(f"{scene_id}_frame_*.jpg"))
+    for old_img in old_images:
+        old_img.unlink(missing_ok=True)
+        (labels_dir / f"{old_img.stem}.txt").unlink(missing_ok=True)
+    if old_images:
+        print(f"[*] Cleared {len(old_images)} outdated frames for {scene_id} before re-sampling.")
+
     extracted_count = 0
     class_counts: dict[str, int] = {cls_name: 0 for cls_name in TARGET_CLASSES}
 
@@ -88,6 +91,8 @@ def process_scene(
 
             # 1. Save frame as image
             cv2.imwrite(str(image_path), frame)
+            h_px, w_px = frame.shape[:2]
+            img_aspect = float(w_px) / max(float(h_px), 1.0)
 
             # 2. Run inference with YOLO11x
             results = model.predict(
@@ -106,13 +111,17 @@ def process_scene(
                     continue
 
                 target_cls = COCO_TO_TARGET[coco_cls]
-                class_counts[TARGET_CLASSES[target_cls]] += 1
-
-                # xywhn gives [x_center, y_center, width, height] normalized to [0, 1]
+                conf = float(box.conf.item())
                 xywhn = box.xywhn[0].tolist()
-                lines.append(
-                    f"{target_cls} {xywhn[0]:.6f} {xywhn[1]:.6f} {xywhn[2]:.6f} {xywhn[3]:.6f}"
-                )
+                cx, cy, w, h = xywhn[0], xywhn[1], xywhn[2], xywhn[3]
+
+                if assist_pickup and target_cls in (0, 3):
+                    target_cls = infer_pickup_candidate(
+                        target_cls, w, h, conf, img_aspect=img_aspect
+                    )
+
+                class_counts[TARGET_CLASSES[target_cls]] += 1
+                lines.append(f"{target_cls} {cx:.6f} {cy:.6f} {w:.6f} {h:.6f}")
 
             label_path.write_text("\n".join(lines), encoding="utf-8")
             extracted_count += 1
@@ -138,14 +147,14 @@ def main() -> None:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("data/eval/det_eval"),
-        help="Path to output directory for det_eval set",
+        default=Path("data/eval/det_eval_v1_draft"),
+        help="Output directory for draft det_eval set (default: data/eval/det_eval_v1_draft)",
     )
     parser.add_argument(
         "--num-samples",
         type=int,
-        default=60,
-        help="Number of evenly spaced frames to extract per scene (default: 60)",
+        default=240,
+        help="Number of evenly spaced frames to extract per scene (default: 240)",
     )
     parser.add_argument(
         "--conf",
@@ -159,22 +168,43 @@ def main() -> None:
         default="yolo11x.pt",
         help="YOLO model checkpoint for pre-labeling (default: yolo11x.pt)",
     )
+    parser.add_argument(
+        "--assist-pickup",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable heuristic candidate assistance for pickup class (default: True)",
+    )
+    parser.add_argument(
+        "--scenes",
+        nargs="*",
+        default=None,
+        help="Specific scene directory names to process (default: all scenes in raw-dir)",
+    )
     args = parser.parse_args()
 
     device = "cuda:0" if torch.cuda.is_available() else "cpu"
     print(f"[*] Loading model {args.model} on {device}...")
     model = YOLO(args.model)
 
-    scene_dirs = [p for p in args.raw_dir.iterdir() if p.is_dir()]
+    if args.scenes:
+        scene_dirs = [args.raw_dir / s for s in args.scenes if (args.raw_dir / s).is_dir()]
+    else:
+        # Exclude 'external' if present inside raw-dir
+        scene_dirs = [
+            p
+            for p in sorted(args.raw_dir.iterdir())
+            if p.is_dir() and not p.name.startswith("external")
+        ]
+
     if not scene_dirs:
-        print(f"[-] No scene folders found in {args.raw_dir}")
+        print(f"[-] No valid scene folders found in {args.raw_dir}")
         return
 
-    print(f"[*] Found {len(scene_dirs)} scenes in {args.raw_dir}")
+    print(f"[*] Found {len(scene_dirs)} scene(s) to process in {args.raw_dir}")
     total_extracted = 0
     total_class_counts: dict[str, int] = {cls_name: 0 for cls_name in TARGET_CLASSES}
 
-    for scene_dir in sorted(scene_dirs):
+    for scene_dir in scene_dirs:
         count, counts = process_scene(
             scene_dir=scene_dir,
             output_dir=args.output_dir,
@@ -182,6 +212,7 @@ def main() -> None:
             num_samples=args.num_samples,
             conf_threshold=args.conf,
             device=device,
+            assist_pickup=args.assist_pickup,
         )
         total_extracted += count
         for cls_name, c in counts.items():
@@ -197,12 +228,10 @@ def main() -> None:
     print(f"[+] Output directory: {args.output_dir}")
     print("[+] Draft bounding box counts:")
     for cls_name, count in total_class_counts.items():
-        note = " (⚠️ ต้องตรวจแยกจาก car/truck ด้วยมือ)" if cls_name == "pickup" else ""
+        note = " (✅ มีป้ายร่างช่วยแล้ว ตรวจแก้ใน CVAT)" if cls_name == "pickup" else ""
         print(f"    - {cls_name:<12}: {count:>5} boxes{note}")
     print(f"[+] Classes file saved at: {classes_file}")
     print("=" * 50)
-    print("\nNext step: Import 'images/', 'labels/', and 'classes.txt' into CVAT or Label Studio")
-    print("to manually inspect boxes and label 'pickup' vehicles!")
 
 
 if __name__ == "__main__":
