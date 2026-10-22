@@ -1,0 +1,47 @@
+schema: '2.0'
+stages:
+  prepare_det:
+    cmd: uv run python scripts/prepare_data.py --config 
+      configs/data/vehicles.yaml
+    deps:
+    - path: configs/data/vehicles.yaml
+      hash: md5
+      md5: e202cc6400cdca48afd2ab1b8a0549f4
+      size: 704
+    - path: data/eval/det_eval_v1_draft/images
+      hash: md5
+      md5: 07424d1f4e56489dfba17b46363c6032.dir
+      size: 290682956
+      nfiles: 480
+    - path: data/eval/det_eval_v1_draft/labels
+      hash: md5
+      md5: 887f0a87cae54633c4e3cdda5d338cea.dir
+      size: 205436
+      nfiles: 480
+    - path: data/raw/external
+      hash: md5
+      md5: d054e5ffea4cc9af0218420b5b50647c.dir
+      size: 21427219
+      nfiles: 573
+    - path: scripts/prepare_data.py
+      hash: md5
+      md5: dbc7c7d7e2be490b93d4f3b109c48b76
+      size: 20120
+    - path: src/detection/dataset_utils.py
+      hash: md5
+      md5: 1bc2e6414f6c5f094de007b4d219ec44
+      size: 11588
+    outs:
+    - path: data/processed/vehicles
+      hash: md5
+      md5: 2139d13e4f49c68b14c1ff502ea1ec0c.dir
+      size: 309089488
+      nfiles: 1438
+    - path: docs/experiments/EDA-week03-results.json
+      hash: md5
+      md5: 70f63ac3492a95813b8d880592626fd7
+      size: 2268
+    - path: docs/experiments/EDA-week03.md
+      hash: md5
+      md5: 37a5bfc842def9cc479eaf5ea7654922
+      size: 4530

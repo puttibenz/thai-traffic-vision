@@ -1,0 +1,17 @@
+stages:
+  prepare_det:
+    cmd: uv run python scripts/prepare_data.py --config configs/data/vehicles.yaml
+    deps:
+      - scripts/prepare_data.py
+      - src/detection/dataset_utils.py
+      - configs/data/vehicles.yaml
+      - data/eval/det_eval_v1_draft/images
+      - data/eval/det_eval_v1_draft/labels
+      - data/raw/external
+    outs:
+      - data/processed/vehicles
+      - docs/experiments/EDA-week03.md:
+          cache: false
+    metrics:
+      - docs/experiments/EDA-week03-results.json:
+          cache: false

@@ -1,0 +1,32 @@
+# Dataset configuration for ThaiTraffic Vision (DEC-002 / DEC-004)
+# 5 Classes: car (0), motorcycle (1), pickup (2), truck (3), bus (4)
+
+path: data/processed/vehicles
+train: train/images
+val: dev/images
+test: test/images
+
+nc: 5
+names:
+  0: car
+  1: motorcycle
+  2: pickup
+  3: truck
+  4: bus
+
+# Data preparation pipeline settings (Week 3)
+split_scenes:
+  dev:
+    - scene_01_cctv
+  test:
+    - scene_02_gate
+
+# pHash deduplication threshold (within train split)
+# Images with Hamming distance <= threshold will be deduplicated
+phash_dedup_threshold: 5
+
+# Cross-split leakage threshold
+# If Hamming distance between train and dev/test is <= threshold, pipeline aborts
+leakage_phash_threshold: 3
+
+seed: 42
