@@ -1,0 +1,1068 @@
+{
+  "total_errors": 4186,
+  "category_counts": {
+    "class_confusion": 136,
+    "localization_error": 503,
+    "background_fp": 1669,
+    "missed_gt_fn": 1878
+  },
+  "category_percentages": {
+    "class_confusion": 3.25,
+    "localization_error": 12.02,
+    "background_fp": 39.87,
+    "missed_gt_fn": 44.86
+  },
+  "top_confusion_pairs": [
+    {
+      "pair": "pickup -> car",
+      "count": 37
+    },
+    {
+      "pair": "motorcycle -> car",
+      "count": 34
+    },
+    {
+      "pair": "car -> pickup",
+      "count": 32
+    },
+    {
+      "pair": "car -> motorcycle",
+      "count": 16
+    },
+    {
+      "pair": "car -> truck",
+      "count": 9
+    },
+    {
+      "pair": "truck -> car",
+      "count": 2
+    },
+    {
+      "pair": "bus -> pickup",
+      "count": 2
+    },
+    {
+      "pair": "car -> bus",
+      "count": 1
+    },
+    {
+      "pair": "pickup -> motorcycle",
+      "count": 1
+    },
+    {
+      "pair": "pickup -> bus",
+      "count": 1
+    }
+  ],
+  "fn_subtag_counts": {
+    "medium_box": 994,
+    "localization_miss": 527,
+    "large_box": 871,
+    "completely_undetected": 1244,
+    "occluded": 243,
+    "classification_miss": 107,
+    "small_box": 13
+  },
+  "model_path": "models/yolo11s_thai_v1.pt",
+  "split": "dev",
+  "num_frames": 240,
+  "operating_point": {
+    "conf_thr": 0.25,
+    "nms_iou_thr": 0.65,
+    "imgsz": 640
+  },
+  "top_k_worst_errors": [
+    {
+      "image_id": "scene_01_cctv_frame_00055",
+      "error_type": "missed_gt_fn",
+      "subtag": "large_box+completely_undetected",
+      "severity_score": 0.9839714099630918,
+      "pred_box": null,
+      "pred_class": "car",
+      "pred_score": 0.5565295219421387,
+      "matched_gt_box": [
+        1618.55810546875,
+        233.12501525878906,
+        1919.1302490234375,
+        576.8922119140625
+      ],
+      "matched_gt_class": "truck",
+      "iou": 0.014348485507071018,
+      "area_px": 103326.84318246134
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00044",
+      "error_type": "missed_gt_fn",
+      "subtag": "large_box+completely_undetected",
+      "severity_score": 0.9745041159681613,
+      "pred_box": null,
+      "pred_class": "pickup",
+      "pred_score": 0.3327464461326599,
+      "matched_gt_box": [
+        1620.7008056640625,
+        238.7069854736328,
+        1919.026611328125,
+        576.3279418945312
+      ],
+      "matched_gt_class": "truck",
+      "iou": 0.011285136453807354,
+      "area_px": 100721.04383333586
+    },
+    {
+      "image_id": "scene_01_cctv_frame_01655",
+      "error_type": "class_confusion",
+      "subtag": "car_confused_as_pickup",
+      "severity_score": 0.9211208493722012,
+      "pred_box": [
+        1401.92431640625,
+        663.500244140625,
+        1559.40576171875,
+        803.0300903320312
+      ],
+      "pred_class": "car",
+      "pred_score": 0.9387153387069702,
+      "matched_gt_box": [
+        1400.23486328125,
+        663.8689575195312,
+        1558.9420166015625,
+        803.4060668945312
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.9812568426132202
+    },
+    {
+      "image_id": "scene_01_cctv_frame_02035",
+      "error_type": "class_confusion",
+      "subtag": "car_confused_as_pickup",
+      "severity_score": 0.9086479016440876,
+      "pred_box": [
+        1488.67333984375,
+        762.5655517578125,
+        1640.065673828125,
+        902.3604736328125
+      ],
+      "pred_class": "car",
+      "pred_score": 0.9406881332397461,
+      "matched_gt_box": [
+        1488.668212890625,
+        766.3458862304688,
+        1640.0064697265625,
+        903.31689453125
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.9659395813941956
+    },
+    {
+      "image_id": "scene_01_cctv_frame_01196",
+      "error_type": "class_confusion",
+      "subtag": "car_confused_as_pickup",
+      "severity_score": 0.8804338470838431,
+      "pred_box": [
+        1454.0517578125,
+        611.91455078125,
+        1572.15771484375,
+        706.77294921875
+      ],
+      "pred_class": "car",
+      "pred_score": 0.9135817289352417,
+      "matched_gt_box": [
+        1453.656982421875,
+        612.7207641601562,
+        1572.912109375,
+        708.5750732421875
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.9637165665626526
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00906",
+      "error_type": "class_confusion",
+      "subtag": "car_confused_as_pickup",
+      "severity_score": 0.8733366907909001,
+      "pred_box": [
+        1325.427978515625,
+        927.15185546875,
+        1579.3135986328125,
+        1080.0
+      ],
+      "pred_class": "car",
+      "pred_score": 0.8986829519271851,
+      "matched_gt_box": [
+        1327.4918212890625,
+        926.712890625,
+        1576.2816162109375,
+        1079.1580810546875
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.9717962145805359
+    },
+    {
+      "image_id": "scene_01_cctv_frame_01599",
+      "error_type": "class_confusion",
+      "subtag": "car_confused_as_pickup",
+      "severity_score": 0.8621242515310712,
+      "pred_box": [
+        995.8507690429688,
+        898.39306640625,
+        1315.958251953125,
+        1080.0
+      ],
+      "pred_class": "car",
+      "pred_score": 0.8959537744522095,
+      "matched_gt_box": [
+        998.282958984375,
+        895.8492431640625,
+        1318.0244140625,
+        1078.0689697265625
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.9622418880462646
+    },
+    {
+      "image_id": "scene_01_cctv_frame_02226",
+      "error_type": "class_confusion",
+      "subtag": "car_confused_as_pickup",
+      "severity_score": 0.8466339226154247,
+      "pred_box": [
+        1486.632080078125,
+        760.1482543945312,
+        1646.0673828125,
+        920.4069213867188
+      ],
+      "pred_class": "car",
+      "pred_score": 0.8839746117591858,
+      "matched_gt_box": [
+        1489.21630859375,
+        760.1250610351562,
+        1647.9984130859375,
+        922.8087158203125
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.9577581882476807
+    },
+    {
+      "image_id": "scene_01_cctv_frame_01778",
+      "error_type": "class_confusion",
+      "subtag": "car_confused_as_pickup",
+      "severity_score": 0.8261658137893093,
+      "pred_box": [
+        1191.3988037109375,
+        957.1865844726562,
+        1443.7783203125,
+        1080.0
+      ],
+      "pred_class": "car",
+      "pred_score": 0.8490120768547058,
+      "matched_gt_box": [
+        1187.8953857421875,
+        957.288818359375,
+        1441.483154296875,
+        1079.56103515625
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.9730907678604126
+    },
+    {
+      "image_id": "scene_01_cctv_frame_01856",
+      "error_type": "class_confusion",
+      "subtag": "car_confused_as_pickup",
+      "severity_score": 0.8252746815018916,
+      "pred_box": [
+        1495.0263671875,
+        695.3236694335938,
+        1667.3828125,
+        841.8621826171875
+      ],
+      "pred_class": "car",
+      "pred_score": 0.8961290717124939,
+      "matched_gt_box": [
+        1488.828369140625,
+        693.0640869140625,
+        1669.1875,
+        838.5789184570312
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.9209328293800354
+    },
+    {
+      "image_id": "scene_01_cctv_frame_01678",
+      "error_type": "class_confusion",
+      "subtag": "car_confused_as_pickup",
+      "severity_score": 0.8191873711860893,
+      "pred_box": [
+        1480.1363525390625,
+        617.9820556640625,
+        1607.306396484375,
+        734.021484375
+      ],
+      "pred_class": "car",
+      "pred_score": 0.8727143406867981,
+      "matched_gt_box": [
+        1482.4271240234375,
+        616.9154663085938,
+        1610.5238037109375,
+        735.35693359375
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.9386661052703857
+    },
+    {
+      "image_id": "scene_01_cctv_frame_02192",
+      "error_type": "class_confusion",
+      "subtag": "car_confused_as_pickup",
+      "severity_score": 0.8167882736159982,
+      "pred_box": [
+        1288.181640625,
+        826.7089233398438,
+        1398.650146484375,
+        947.5440673828125
+      ],
+      "pred_class": "car",
+      "pred_score": 0.8422101736068726,
+      "matched_gt_box": [
+        1288.142333984375,
+        823.884521484375,
+        1399.21630859375,
+        947.2918090820312
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.9698152542114258
+    },
+    {
+      "image_id": "scene_01_cctv_frame_01935",
+      "error_type": "background_fp",
+      "subtag": "background_clutter",
+      "severity_score": 0.8148517608642578,
+      "pred_box": [
+        1609.5816650390625,
+        910.1753540039062,
+        1913.0335693359375,
+        1076.81884765625
+      ],
+      "pred_class": "pickup",
+      "pred_score": 0.8148517608642578,
+      "matched_gt_box": null,
+      "matched_gt_class": null,
+      "iou": 0.0
+    },
+    {
+      "image_id": "scene_01_cctv_frame_01196",
+      "error_type": "class_confusion",
+      "subtag": "pickup_confused_as_car",
+      "severity_score": 0.8118238066562071,
+      "pred_box": [
+        1169.100341796875,
+        780.6945190429688,
+        1367.673828125,
+        932.3878784179688
+      ],
+      "pred_class": "pickup",
+      "pred_score": 0.8495388031005859,
+      "matched_gt_box": [
+        1167.9072265625,
+        777.4218139648438,
+        1369.514892578125,
+        933.7733764648438
+      ],
+      "matched_gt_class": "car",
+      "iou": 0.9556053280830383
+    },
+    {
+      "image_id": "scene_01_cctv_frame_02237",
+      "error_type": "class_confusion",
+      "subtag": "car_confused_as_pickup",
+      "severity_score": 0.7868264338260289,
+      "pred_box": [
+        1523.49609375,
+        734.596435546875,
+        1669.866943359375,
+        876.103271484375
+      ],
+      "pred_class": "car",
+      "pred_score": 0.8688898682594299,
+      "matched_gt_box": [
+        1522.1644287109375,
+        729.4347534179688,
+        1665.76123046875,
+        872.3219604492188
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.9055536985397339
+    },
+    {
+      "image_id": "scene_01_cctv_frame_01689",
+      "error_type": "class_confusion",
+      "subtag": "car_confused_as_pickup",
+      "severity_score": 0.7754019003043879,
+      "pred_box": [
+        1511.8916015625,
+        600.4183959960938,
+        1616.1075439453125,
+        706.0205078125
+      ],
+      "pred_class": "car",
+      "pred_score": 0.8327308893203735,
+      "matched_gt_box": [
+        1512.1295166015625,
+        600.309326171875,
+        1609.5867919921875,
+        706.3955688476562
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.9311554431915283
+    },
+    {
+      "image_id": "scene_01_cctv_frame_01812",
+      "error_type": "class_confusion",
+      "subtag": "car_confused_as_pickup",
+      "severity_score": 0.7683674907368498,
+      "pred_box": [
+        1298.8106689453125,
+        790.0083618164062,
+        1570.21875,
+        1077.3994140625
+      ],
+      "pred_class": "car",
+      "pred_score": 0.8561007976531982,
+      "matched_gt_box": [
+        1290.377197265625,
+        779.5380249023438,
+        1577.51513671875,
+        1072.5885009765625
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.8975198864936829
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00279",
+      "error_type": "background_fp",
+      "subtag": "background_clutter",
+      "severity_score": 0.7657138705253601,
+      "pred_box": [
+        1249.821044921875,
+        998.4659423828125,
+        1330.454833984375,
+        1079.5347900390625
+      ],
+      "pred_class": "motorcycle",
+      "pred_score": 0.7657138705253601,
+      "matched_gt_box": null,
+      "matched_gt_class": null,
+      "iou": 0.0
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00380",
+      "error_type": "background_fp",
+      "subtag": "background_clutter",
+      "severity_score": 0.7633638978004456,
+      "pred_box": [
+        1255.969482421875,
+        995.6572265625,
+        1331.8809814453125,
+        1080.0
+      ],
+      "pred_class": "motorcycle",
+      "pred_score": 0.7633638978004456,
+      "matched_gt_box": null,
+      "matched_gt_class": null,
+      "iou": 0.0
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00939",
+      "error_type": "background_fp",
+      "subtag": "background_clutter",
+      "severity_score": 0.7526118159294128,
+      "pred_box": [
+        1471.291259765625,
+        621.6088256835938,
+        1508.783935546875,
+        698.4237670898438
+      ],
+      "pred_class": "motorcycle",
+      "pred_score": 0.7526118159294128,
+      "matched_gt_box": null,
+      "matched_gt_class": null,
+      "iou": 0.0
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00324",
+      "error_type": "background_fp",
+      "subtag": "background_clutter",
+      "severity_score": 0.7502378225326538,
+      "pred_box": [
+        1256.4107666015625,
+        991.6153564453125,
+        1333.4208984375,
+        1079.813232421875
+      ],
+      "pred_class": "motorcycle",
+      "pred_score": 0.7502378225326538,
+      "matched_gt_box": null,
+      "matched_gt_class": null,
+      "iou": 0.0
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00369",
+      "error_type": "background_fp",
+      "subtag": "background_clutter",
+      "severity_score": 0.750052273273468,
+      "pred_box": [
+        1254.9383544921875,
+        995.3904418945312,
+        1331.634765625,
+        1080.0
+      ],
+      "pred_class": "motorcycle",
+      "pred_score": 0.750052273273468,
+      "matched_gt_box": null,
+      "matched_gt_class": null,
+      "iou": 0.0
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00346",
+      "error_type": "background_fp",
+      "subtag": "background_clutter",
+      "severity_score": 0.7479677796363831,
+      "pred_box": [
+        1254.350341796875,
+        994.3660888671875,
+        1331.501708984375,
+        1079.999755859375
+      ],
+      "pred_class": "motorcycle",
+      "pred_score": 0.7479677796363831,
+      "matched_gt_box": null,
+      "matched_gt_class": null,
+      "iou": 0.0
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00357",
+      "error_type": "background_fp",
+      "subtag": "background_clutter",
+      "severity_score": 0.7457460761070251,
+      "pred_box": [
+        1254.7459716796875,
+        995.92822265625,
+        1331.6396484375,
+        1080.0
+      ],
+      "pred_class": "motorcycle",
+      "pred_score": 0.7457460761070251,
+      "matched_gt_box": null,
+      "matched_gt_class": null,
+      "iou": 0.0
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00335",
+      "error_type": "background_fp",
+      "subtag": "background_clutter",
+      "severity_score": 0.745278537273407,
+      "pred_box": [
+        1255.192626953125,
+        993.39697265625,
+        1332.070068359375,
+        1079.8179931640625
+      ],
+      "pred_class": "motorcycle",
+      "pred_score": 0.745278537273407,
+      "matched_gt_box": null,
+      "matched_gt_class": null,
+      "iou": 0.0
+    },
+    {
+      "image_id": "scene_01_cctv_frame_01532",
+      "error_type": "background_fp",
+      "subtag": "background_clutter",
+      "severity_score": 0.7428744435310364,
+      "pred_box": [
+        771.79248046875,
+        854.93359375,
+        831.9239501953125,
+        966.3887939453125
+      ],
+      "pred_class": "motorcycle",
+      "pred_score": 0.7428744435310364,
+      "matched_gt_box": null,
+      "matched_gt_class": null,
+      "iou": 0.0
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00257",
+      "error_type": "background_fp",
+      "subtag": "background_clutter",
+      "severity_score": 0.7423068284988403,
+      "pred_box": [
+        1691.0966796875,
+        979.0780029296875,
+        1786.292236328125,
+        1079.5892333984375
+      ],
+      "pred_class": "motorcycle",
+      "pred_score": 0.7423068284988403,
+      "matched_gt_box": null,
+      "matched_gt_class": null,
+      "iou": 0.0
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00872",
+      "error_type": "background_fp",
+      "subtag": "background_clutter",
+      "severity_score": 0.7402495741844177,
+      "pred_box": [
+        1161.664794921875,
+        627.0704956054688,
+        1196.5947265625,
+        703.0208129882812
+      ],
+      "pred_class": "motorcycle",
+      "pred_score": 0.7402495741844177,
+      "matched_gt_box": null,
+      "matched_gt_class": null,
+      "iou": 0.0
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00156",
+      "error_type": "missed_gt_fn",
+      "subtag": "large_box+occluded+completely_undetected",
+      "severity_score": 0.6387372229463405,
+      "pred_box": null,
+      "pred_class": "car",
+      "pred_score": 0.36665505170822144,
+      "matched_gt_box": [
+        118.35648345947266,
+        575.21337890625,
+        450.1401672363281,
+        712.3971557617188
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.03596937656402588,
+      "area_px": 45515.33883952955
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00156",
+      "error_type": "missed_gt_fn",
+      "subtag": "large_box+occluded+completely_undetected",
+      "severity_score": 0.6341316125167973,
+      "pred_box": null,
+      "pred_class": "car",
+      "pred_score": 0.645544707775116,
+      "matched_gt_box": [
+        122.50367736816406,
+        573.9114379882812,
+        448.5312194824219,
+        712.2238159179688
+      ],
+      "matched_gt_class": "car",
+      "iou": 0.03845585137605667,
+      "area_px": 45093.644620394334
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00067",
+      "error_type": "localization_error",
+      "subtag": "duplicate_box",
+      "severity_score": 0.590461015701294,
+      "pred_box": [
+        1137.06640625,
+        990.7452392578125,
+        1242.51611328125,
+        1078.6688232421875
+      ],
+      "pred_class": "motorcycle",
+      "pred_score": 0.590461015701294,
+      "matched_gt_box": [
+        1136.842529296875,
+        939.7700805664062,
+        1243.296875,
+        1078.024169921875
+      ],
+      "matched_gt_class": "motorcycle",
+      "iou": 0.6224609613418579
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00178",
+      "error_type": "missed_gt_fn",
+      "subtag": "large_box+completely_undetected",
+      "severity_score": 0.5800914695352829,
+      "pred_box": null,
+      "pred_class": "car",
+      "pred_score": 0.8765730857849121,
+      "matched_gt_box": [
+        381.3571472167969,
+        586.271484375,
+        673.3258056640625,
+        705.7670288085938
+      ],
+      "matched_gt_class": "car",
+      "iou": 0.0,
+      "area_px": 34888.95379870199
+    },
+    {
+      "image_id": "scene_01_cctv_frame_01879",
+      "error_type": "missed_gt_fn",
+      "subtag": "large_box+completely_undetected",
+      "severity_score": 0.5772638236221918,
+      "pred_box": null,
+      "pred_class": "car",
+      "pred_score": 0.5377649664878845,
+      "matched_gt_box": [
+        0.10175228118896484,
+        835.7255859375,
+        258.1919860839844,
+        980.6572875976562
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.0389314740896225,
+      "area_px": 37405.45676690672
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00201",
+      "error_type": "missed_gt_fn",
+      "subtag": "large_box+occluded+completely_undetected",
+      "severity_score": 0.5263245855115002,
+      "pred_box": null,
+      "pred_class": "car",
+      "pred_score": 0.502959668636322,
+      "matched_gt_box": [
+        99.43390655517578,
+        586.0242309570312,
+        397.5734558105469,
+        688.1511840820312
+      ],
+      "matched_gt_class": "car",
+      "iou": 0.028772057965397835,
+      "area_px": 30448.083771511912
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00290",
+      "error_type": "localization_error",
+      "subtag": "duplicate_box",
+      "severity_score": 0.5216382145881653,
+      "pred_box": [
+        318.8343505859375,
+        632.136474609375,
+        493.8695983886719,
+        707.4043579101562
+      ],
+      "pred_class": "car",
+      "pred_score": 0.5216382145881653,
+      "matched_gt_box": [
+        319.626220703125,
+        627.3898315429688,
+        540.7410888671875,
+        703.2522583007812
+      ],
+      "matched_gt_class": "car",
+      "iou": 0.7057685256004333
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00783",
+      "error_type": "localization_error",
+      "subtag": "duplicate_box",
+      "severity_score": 0.5202059149742126,
+      "pred_box": [
+        1496.197998046875,
+        957.9651489257812,
+        1581.71484375,
+        1079.135498046875
+      ],
+      "pred_class": "motorcycle",
+      "pred_score": 0.5202059149742126,
+      "matched_gt_box": [
+        1494.183349609375,
+        971.2261352539062,
+        1582.2979736328125,
+        1078.8319091796875
+      ],
+      "matched_gt_class": "motorcycle",
+      "iou": 0.8647260665893555
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00783",
+      "error_type": "localization_error",
+      "subtag": "duplicate_box",
+      "severity_score": 0.518488347530365,
+      "pred_box": [
+        1244.14501953125,
+        1001.2794189453125,
+        1312.4315185546875,
+        1079.3614501953125
+      ],
+      "pred_class": "motorcycle",
+      "pred_score": 0.518488347530365,
+      "matched_gt_box": [
+        1241.01025390625,
+        971.8753051757812,
+        1320.82275390625,
+        1076.9798583984375
+      ],
+      "matched_gt_class": "motorcycle",
+      "iou": 0.604507565498352
+    },
+    {
+      "image_id": "scene_01_cctv_frame_01208",
+      "error_type": "missed_gt_fn",
+      "subtag": "large_box+completely_undetected",
+      "severity_score": 0.5184111419275853,
+      "pred_box": null,
+      "pred_class": "car",
+      "pred_score": 0.40607374906539917,
+      "matched_gt_box": [
+        0.16031742095947266,
+        789.1284790039062,
+        211.6656036376953,
+        932.1237182617188
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.040156520903110504,
+      "area_px": 30244.249006854254
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00257",
+      "error_type": "localization_error",
+      "subtag": "duplicate_box",
+      "severity_score": 0.5158082842826843,
+      "pred_box": [
+        1233.17041015625,
+        1000.5049438476562,
+        1317.81640625,
+        1080.0
+      ],
+      "pred_class": "motorcycle",
+      "pred_score": 0.5158082842826843,
+      "matched_gt_box": [
+        1233.356201171875,
+        989.086181640625,
+        1325.1322021484375,
+        1079.487548828125
+      ],
+      "matched_gt_class": "motorcycle",
+      "iou": 0.7984566688537598
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00156",
+      "error_type": "missed_gt_fn",
+      "subtag": "large_box+occluded+completely_undetected",
+      "severity_score": 0.511844786149201,
+      "pred_box": null,
+      "pred_class": "motorcycle",
+      "pred_score": 0.313682496547699,
+      "matched_gt_box": [
+        644.476806640625,
+        572.6127319335938,
+        926.8895874023438,
+        682.0275268554688
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.062425948679447174,
+      "area_px": 30900.136490359902
+    },
+    {
+      "image_id": "scene_01_cctv_frame_01196",
+      "error_type": "missed_gt_fn",
+      "subtag": "large_box+completely_undetected",
+      "severity_score": 0.5113124958709799,
+      "pred_box": null,
+      "pred_class": "car",
+      "pred_score": 0.5588666796684265,
+      "matched_gt_box": [
+        0.312960147857666,
+        787.27734375,
+        206.79359436035156,
+        930.4259643554688
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.04236358031630516,
+      "area_px": 29557.41796926086
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00156",
+      "error_type": "missed_gt_fn",
+      "subtag": "large_box+occluded+completely_undetected",
+      "severity_score": 0.5109947328968953,
+      "pred_box": null,
+      "pred_class": "motorcycle",
+      "pred_score": 0.313682496547699,
+      "matched_gt_box": [
+        647.1724853515625,
+        573.6360473632812,
+        926.4595336914062,
+        682.4622802734375
+      ],
+      "matched_gt_class": "car",
+      "iou": 0.05621793121099472,
+      "area_px": 30393.757371421903
+    },
+    {
+      "image_id": "scene_01_cctv_frame_02572",
+      "error_type": "localization_error",
+      "subtag": "duplicate_box",
+      "severity_score": 0.502880334854126,
+      "pred_box": [
+        793.22021484375,
+        785.53369140625,
+        896.5140380859375,
+        846.8619384765625
+      ],
+      "pred_class": "car",
+      "pred_score": 0.502880334854126,
+      "matched_gt_box": [
+        794.6640014648438,
+        779.551025390625,
+        949.67138671875,
+        848.7520751953125
+      ],
+      "matched_gt_class": "car",
+      "iou": 0.5775457620620728
+    },
+    {
+      "image_id": "scene_01_cctv_frame_01856",
+      "error_type": "localization_error",
+      "subtag": "duplicate_box",
+      "severity_score": 0.4986061751842499,
+      "pred_box": [
+        1552.7552490234375,
+        588.9593505859375,
+        1600.1209716796875,
+        646.1956176757812
+      ],
+      "pred_class": "car",
+      "pred_score": 0.4986061751842499,
+      "matched_gt_box": [
+        1551.8458251953125,
+        587.2235107421875,
+        1596.981201171875,
+        645.7022705078125
+      ],
+      "matched_gt_class": "car",
+      "iou": 0.8833228349685669
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00783",
+      "error_type": "localization_error",
+      "subtag": "duplicate_box",
+      "severity_score": 0.496695339679718,
+      "pred_box": [
+        1071.7987060546875,
+        1020.6190795898438,
+        1158.83349609375,
+        1080.0
+      ],
+      "pred_class": "motorcycle",
+      "pred_score": 0.496695339679718,
+      "matched_gt_box": [
+        1071.3427734375,
+        1002.1514282226562,
+        1157.74267578125,
+        1079.2181396484375
+      ],
+      "matched_gt_class": "motorcycle",
+      "iou": 0.7416562438011169
+    },
+    {
+      "image_id": "scene_01_cctv_frame_02572",
+      "error_type": "localization_error",
+      "subtag": "duplicate_box",
+      "severity_score": 0.495125949382782,
+      "pred_box": [
+        814.2163696289062,
+        737.5738525390625,
+        952.2247924804688,
+        848.6287841796875
+      ],
+      "pred_class": "car",
+      "pred_score": 0.495125949382782,
+      "matched_gt_box": [
+        794.6640014648438,
+        779.551025390625,
+        949.67138671875,
+        848.7520751953125
+      ],
+      "matched_gt_class": "car",
+      "iou": 0.560420572757721
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00302",
+      "error_type": "localization_error",
+      "subtag": "poor_overlap",
+      "severity_score": 0.49506054900715135,
+      "pred_box": [
+        159.6623077392578,
+        543.017333984375,
+        304.4037780761719,
+        614.42724609375
+      ],
+      "pred_class": "car",
+      "pred_score": 0.5624639987945557,
+      "matched_gt_box": [
+        244.29696655273438,
+        576.9068603515625,
+        416.8665466308594,
+        639.13427734375
+      ],
+      "matched_gt_class": "car",
+      "iou": 0.11983602494001389
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00324",
+      "error_type": "missed_gt_fn",
+      "subtag": "large_box+completely_undetected",
+      "severity_score": 0.4882028806859598,
+      "pred_box": null,
+      "pred_class": "car",
+      "pred_score": 0.4777302145957947,
+      "matched_gt_box": [
+        -0.0009584426879882812,
+        572.335205078125,
+        199.769287109375,
+        711.8604125976562
+      ],
+      "matched_gt_class": "pickup",
+      "iou": 0.05842245742678642,
+      "area_px": 27872.984966879303
+    },
+    {
+      "image_id": "scene_01_cctv_frame_00861",
+      "error_type": "localization_error",
+      "subtag": "poor_overlap",
+      "severity_score": 0.484265663053586,
+      "pred_box": [
+        588.6449584960938,
+        1004.3587646484375,
+        695.2120361328125,
+        1080.0
+      ],
+      "pred_class": "motorcycle",
+      "pred_score": 0.5446864366531372,
+      "matched_gt_box": [
+        638.6409301757812,
+        927.9024658203125,
+        735.099853515625,
+        1037.1942138671875
+      ],
+      "matched_gt_class": "motorcycle",
+      "iou": 0.11092762649059296
+    },
+    {
+      "image_id": "scene_01_cctv_frame_02259",
+      "error_type": "localization_error",
+      "subtag": "poor_overlap",
+      "severity_score": 0.4806352155633231,
+      "pred_box": [
+        1696.469482421875,
+        757.3798828125,
+        1740.55419921875,
+        839.77880859375
+      ],
+      "pred_class": "motorcycle",
+      "pred_score": 0.7806249260902405,
+      "matched_gt_box": [
+        1703.733154296875,
+        800.0402221679688,
+        1740.554931640625,
+        837.9525756835938
+      ],
+      "matched_gt_class": "motorcycle",
+      "iou": 0.3842943012714386
+    }
+  ]
+}

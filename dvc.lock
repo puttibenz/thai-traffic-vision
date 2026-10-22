@@ -6,8 +6,8 @@ stages:
     deps:
     - path: configs/data/vehicles.yaml
       hash: md5
-      md5: e202cc6400cdca48afd2ab1b8a0549f4
-      size: 704
+      md5: e2f62844f775328983458105bf1c6949
+      size: 736
     - path: data/eval/det_eval_v1_draft/images
       hash: md5
       md5: 07424d1f4e56489dfba17b46363c6032.dir
@@ -25,18 +25,18 @@ stages:
       nfiles: 573
     - path: scripts/prepare_data.py
       hash: md5
-      md5: dbc7c7d7e2be490b93d4f3b109c48b76
-      size: 20120
+      md5: da0cebd77739205a7e2a54cec4b88d69
+      size: 20608
     - path: src/detection/dataset_utils.py
       hash: md5
-      md5: 1bc2e6414f6c5f094de007b4d219ec44
-      size: 11588
+      md5: 50e5eb96f111fb6a01327d0f2fae2979
+      size: 11954
     outs:
     - path: data/processed/vehicles
       hash: md5
-      md5: 2139d13e4f49c68b14c1ff502ea1ec0c.dir
-      size: 309089488
-      nfiles: 1438
+      md5: deaedc68b2151c86e8f7f089de74d0c9.dir
+      size: 309528776
+      nfiles: 1440
     - path: docs/experiments/EDA-week03-results.json
       hash: md5
       md5: 70f63ac3492a95813b8d880592626fd7
@@ -45,3 +45,59 @@ stages:
       hash: md5
       md5: 37a5bfc842def9cc479eaf5ea7654922
       size: 4530
+  train_det:
+    cmd: uv run python scripts/train_det.py --model yolo11s.pt --name 
+      yolo11s_thai_v2_balanced --export-weights models/yolo11s_thai_v2.pt 
+      --epochs 50 --batch 16 --patience 15 --imgsz 640 --mosaic 0.3 
+      --close-mosaic 20 --scale 0.7 --cls 1.0
+    deps:
+    - path: configs/data/vehicles.yaml
+      hash: md5
+      md5: e2f62844f775328983458105bf1c6949
+      size: 736
+    - path: data/processed/vehicles
+      hash: md5
+      md5: deaedc68b2151c86e8f7f089de74d0c9.dir
+      size: 309528776
+      nfiles: 1440
+    - path: scripts/train_det.py
+      hash: md5
+      md5: 94d309d948ac4dae381e84e439cd31cc
+      size: 8423
+    outs:
+    - path: models/yolo11s_thai_v2.pt
+      hash: md5
+      md5: 96dc7652ad6c2458a1b212f500697aee
+      size: 19153427
+  eval_det:
+    cmd: uv run python scripts/eval_det.py --models yolo11n.pt 
+      models/yolo11n_thai_v1.pt models/yolo11s_thai_v1.pt 
+      models/yolo11s_thai_v2.pt --split dev --output-json 
+      docs/experiments/EXP-002-dev-results.json
+    deps:
+    - path: data/processed/vehicles/dev
+      hash: md5
+      md5: 25efb1aeacc7f4179b4f69ce4b3c00b1.dir
+      size: 161948912
+      nfiles: 481
+    - path: models/yolo11s_thai_v2.pt
+      hash: md5
+      md5: 96dc7652ad6c2458a1b212f500697aee
+      size: 19153427
+    - path: scripts/eval_det.py
+      hash: md5
+      md5: a7232107f5f147ebd88453b922b0f031
+      size: 16766
+    - path: src/core/geometry.py
+      hash: md5
+      md5: a4cceb76a828005ab413b4fd9ff15a63
+      size: 8049
+    - path: src/detection/metrics.py
+      hash: md5
+      md5: 4e41d99a06e6a876875b3c46021f965e
+      size: 8666
+    outs:
+    - path: docs/experiments/EXP-002-dev-results.json
+      hash: md5
+      md5: 221a29f71c7a13d799c73af9f8775695
+      size: 11184

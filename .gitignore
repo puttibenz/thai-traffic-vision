@@ -40,6 +40,7 @@ models/*
 *.tflite
 
 # Experiment Tracking & Caches
+runs/
 mlruns/
 mlartifacts/
 .pytest_cache/
