@@ -58,3 +58,7 @@ build/
 # Database files
 *.db
 *.sqlite3
+
+data/eval/mot_eval/*
+!data/eval/mot_eval/.gitkeep
+

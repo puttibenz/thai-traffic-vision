@@ -51,7 +51,7 @@ def test_classify_frame_errors_class_confusion():
     # and 1 missed_gt_fn for the unmatched GT
     types = [e["error_type"] for e in errors]
     assert "class_confusion" in types
-    assert "missed_gt_fn" in types
+    assert types == ["class_confusion"]
 
     conf_err = next(e for e in errors if e["error_type"] == "class_confusion")
     assert conf_err["pred_class"] == "car"

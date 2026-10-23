@@ -1,0 +1,56 @@
+{
+  "split": "dev",
+  "detector_model": "models/yolo11s_thai_v2.pt",
+  "num_sequences": 2,
+  "total_frames": 900,
+  "total_gt": 23264,
+  "total_fp": 3816,
+  "total_fn": 786,
+  "total_idsw": 408,
+  "overall_mota": 0.7846,
+  "overall_idf1": 0.723,
+  "overall_idp": 0.6813,
+  "overall_idr": 0.7701,
+  "mean_tracker_fps": 90.3,
+  "mean_pipeline_fps": 11.6,
+  "sequences": {
+    "seq_01_cctv_early": {
+      "num_frames": 450,
+      "total_gt": 12134,
+      "total_fp": 1982,
+      "total_fn": 401,
+      "total_idsw": 277,
+      "mota": 0.7808,
+      "idf1": 0.6988,
+      "idp": 0.6585,
+      "idr": 0.7444,
+      "idtp": 9032,
+      "idfp": 4683,
+      "idfn": 3102,
+      "speed": {
+        "tracker_fps": 87.6,
+        "tracker_latency_ms": 11.41,
+        "pipeline_fps": 11.0
+      }
+    },
+    "seq_02_cctv_late": {
+      "num_frames": 450,
+      "total_gt": 11130,
+      "total_fp": 1834,
+      "total_fn": 385,
+      "total_idsw": 131,
+      "mota": 0.7889,
+      "idf1": 0.7493,
+      "idp": 0.7062,
+      "idr": 0.7981,
+      "idtp": 8883,
+      "idfp": 3696,
+      "idfn": 2247,
+      "speed": {
+        "tracker_fps": 93.1,
+        "tracker_latency_ms": 10.74,
+        "pipeline_fps": 12.2
+      }
+    }
+  }
+}
