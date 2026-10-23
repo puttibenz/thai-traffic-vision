@@ -80,6 +80,7 @@ def classify_frame_errors(
 
     # Greedy matching tracking
     matched_gt: set[int] = set()
+    covered_by_pred_error_gt: set[int] = set()
 
     # Sort predictions by descending confidence score
     if num_preds > 0:
@@ -152,6 +153,7 @@ def classify_frame_errors(
                     })
             else:
                 # High overlap with GT, but predicted the wrong class!
+                covered_by_pred_error_gt.add(best_gt_idx)
                 errors.append({
                     "image_id": image_id,
                     "error_type": "class_confusion",
@@ -166,6 +168,7 @@ def classify_frame_errors(
                 })
         else:
             # iou_bg_thr <= max_iou < iou_match_thr
+            covered_by_pred_error_gt.add(best_gt_idx)
             if p_cls == g_cls:
                 errors.append({
                     "image_id": image_id,
@@ -195,7 +198,7 @@ def classify_frame_errors(
 
     # 3. Analyze Unmatched Ground Truth (False Negatives)
     for g_idx in range(num_gts):
-        if g_idx in matched_gt:
+        if g_idx in matched_gt or g_idx in covered_by_pred_error_gt:
             continue
 
         g_box = gt_boxes[g_idx].tolist()

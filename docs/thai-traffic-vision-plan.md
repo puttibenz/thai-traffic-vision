@@ -298,10 +298,10 @@ def compute_ap(recall: np.ndarray, precision: np.ndarray) -> float: ...         
 
 #### Week 5 — เขียน Kalman Filter + SORT Tracker ด้วยตัวเอง
 **เป้าหมาย:** เข้าใจกลไกการทำนายสถานะเชิงเส้นและการจับคู่ข้ามเฟรมด้วยการสร้าง Tracker เองตั้งแต่ศูนย์
-- [ ] `src/tracking/kalman.py`: เขียน 8-state Constant-Velocity Linear Kalman Filter โดยใช้สถานะ $\mathbf{x} = [c_x, c_y, a, h, v_{cx}, v_{cy}, v_a, v_h]^T$ (เมื่อ $a = w/h$ คือสัดส่วนภาพ และ $h$ คือความสูง ตามมาตรฐาน ByteTrack) ด้วยเมทริกซ์ NumPy ล้วน (`predict`, `update`)
-- [ ] `src/tracking/association.py`: สร้าง Cost Matrix จาก $1 - \text{IoU}$ แล้วแก้ปัญหา Assignment ด้วย `linear_sum_assignment` พร้อมตั้ง IoU Threshold Gating
-- [ ] `src/tracking/sort.py`: จัดการวงจรชีวิตของ `Track` (`Tentative` → `Confirmed` เมื่อเจอติดต่อกัน `min_hits` เฟรม → `Lost` เมื่อหายไม่เกิน `max_age` เฟรม → `Removed`)
-- [ ] **สร้าง `mot_eval` อย่างมีประสิทธิภาพ:** ใช้ Detector จาก Week 4 + Tracker สำเร็จรูป รันสร้างไฟล์ Draft MOT บนคลิปสั้น 3 คลิป (15–20 วินาที/คลิป) แล้วนำเข้า CVAT เพื่อ **ตรวจแก้เฉพาะจุดที่ ID สลับหรือหลุด** (ใช้เวลาไม่เกิน 1.5 ชม.)
+- [x] `src/tracking/kalman.py`: เขียน 8-state Constant-Velocity Linear Kalman Filter โดยใช้สถานะ $\mathbf{x} = [c_x, c_y, a, h, v_{cx}, v_{cy}, v_a, v_h]^T$ (เมื่อ $a = w/h$ คือสัดส่วนภาพ และ $h$ คือความสูง ตามมาตรฐาน ByteTrack) ด้วยเมทริกซ์ NumPy ล้วน (`predict`, `update`)
+- [x] `src/tracking/association.py`: สร้าง Cost Matrix จาก $1 - \text{IoU}$ แล้วแก้ปัญหา Assignment ด้วย `linear_sum_assignment` พร้อมตั้ง IoU Threshold Gating
+- [x] `src/tracking/sort.py`: จัดการวงจรชีวิตของ `Track` (`Tentative` → `Confirmed` เมื่อเจอติดต่อกัน `min_hits` เฟรม → `Lost` เมื่อหายไม่เกิน `max_age` เฟรม → `Removed`)
+- [x] **สร้าง `mot_eval` อย่างมีประสิทธิภาพ:** ใช้ Detector จาก Week 4 + Tracker สำเร็จรูป รันสร้างไฟล์ Draft MOT บนคลิปสั้น 3 คลิป (15–20 วินาที/คลิป) แล้วนำเข้า CVAT เพื่อ **ตรวจแก้เฉพาะจุดที่ ID สลับหรือหลุด** (ใช้เวลาไม่เกิน 1.5 ชม.)
 
 ```python
 class KalmanBoxFilter:

@@ -19,6 +19,7 @@ import cv2
 import mlflow
 import numpy as np
 import torch
+from PIL import Image
 from tqdm import tqdm
 from ultralytics import YOLO
 
@@ -174,11 +175,11 @@ def load_ground_truth(
         gt_native[img_id] = []
         gt_mapped[img_id] = []
 
-        # Read dimensions
-        img = cv2.imread(str(img_p))
-        if img is not None:
-            h, w = img.shape[:2]
-        else:
+        # Read dimensions via Image header (avoids decoding full pixel buffer)
+        try:
+            with Image.open(img_p) as im:
+                w, h = im.size
+        except Exception:
             h, w = 1080, 1920
 
         lbl_p = labels_dir / f"{img_id}.txt"

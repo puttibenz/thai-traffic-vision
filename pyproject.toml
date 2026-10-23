@@ -54,3 +54,8 @@ torchvision = [{ index = "pytorch-cu124" }]
 name = "pytorch-cu124"
 url = "https://download.pytorch.org/whl/cu124"
 explicit = true
+
+[dependency-groups]
+dev = [
+    "motmetrics>=1.4.0",
+]
