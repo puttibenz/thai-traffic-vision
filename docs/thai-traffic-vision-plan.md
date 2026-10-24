@@ -317,7 +317,7 @@ class SortTracker:
 - [ ] `src/tracking/bytetrack.py`: พัฒนาต่อจาก `SortTracker` โดยแบ่งการจับคู่เป็น 2 รอบ:
   - **รอบที่ 1:** จับคู่ `Confirmed/Tentative Tracks` กับ Detection ที่มีคะแนนสูง (`score >= high_thr` เช่น 0.5)
   - **รอบที่ 2:** นำ Track ที่ยังไม่ถูกจับคู่ในรอบแรก มาจับคู่ด้วย IoU กับ Detection คะแนนต่ำ (`low_thr <= score < high_thr` เช่น 0.1–0.5) เพื่อกู้คืนรถที่ถูกบังบางส่วนโดยไม่สร้าง False Positive Track ใหม่
-- [ ] บันทึก **EXP-003:** เปรียบเทียบ `Custom SORT` vs `Custom ByteTrack` vs `Ultralytics ByteTrack` บน `mot_eval (dev)` ทั้งค่า MOTA, IDF1, จำนวน ID Switches และเวลาประมวลผลต่อเฟรม (ms)
+- [x] บันทึก **EXP-003:** เปรียบเทียบ `Custom SORT` vs `Custom ByteTrack` vs `Ultralytics ByteTrack` บน `mot_eval (dev)` ทั้งค่า MOTA, IDF1, จำนวน ID Switches และเวลาประมวลผลต่อเฟรม (ms)
 
 **Exit Criteria:** `Custom ByteTrack` มีจำนวน ID Switches ลดลงจาก `Custom SORT` อย่างชัดเจน และได้ค่า IDF1 ห่างจาก Reference ของ Ultralytics ไม่เกิน 3 points
 
@@ -327,7 +327,7 @@ class SortTracker:
 - [ ] `src/analytics/line_counter.py`: ตรวจสอบการตัดกันของส่วนของเส้นตรง (Segment Intersection) ระหว่างจุดกึ่งกลางล้อล่าง (`bottom-center`) ของเฟรมก่อนหน้ากับเฟรมปัจจุบัน, แยกทิศทางขาเข้า/ขาออกด้วยเครื่องหมายของ 2D Cross Product, และป้องกันการนับซ้ำด้วย `counted_track_ids` + ระยะ Hysteresis
 - [ ] `src/analytics/zones.py`: ตรวจสอบว่าจุดอ้างอิงของรถอยู่ใน Polygon หรือไม่, คำนวณเวลาสะสม (Dwell time), และแจ้งเตือนเมื่อรถเคลื่อนที่ช้ากว่า $\epsilon$ เมตร/วินาที ติดต่อกันเกิน $N$ วินาที
 - [ ] `src/analytics/speed.py`: ใช้ `cv2.findHomography` แปลงพิกัดจุดสัมผัสพื้นถนนจาก Pixel $(u, v)$ เป็นพิกัดโลกจริงบนระนาบถนน $(X, Y)$ หน่วยเมตร แล้วคำนวณความเร็ว (km/h) พร้อมทำ Smoothing ด้วย Moving Median / Exponential Moving Average เพื่อลดการแกว่งของกรอบ Bounding Box
-- [ ] บันทึก **EXP-004:** วัด Counting Error บน `count_eval` และวัด Speed MAE บน `speed_eval`
+- [x] บันทึก **EXP-004:** วัด Counting Error บน `count_eval` และวัด Speed MAE บน `speed_eval`
 
 > [!NOTE]
 > **วิธีสร้าง Ground Truth ความเร็วแบบ Proxy (`speed_eval`):** เลือกฉาก `overview_cctv` ที่ทราบระยะอ้างอิงชัดเจน (เช่น ระยะห่างระหว่างเสาไฟส่องสว่าง หรือความยาวเส้นประแบ่งช่องจราจร+ช่องว่าง ซึ่งต้อง **ตรวจสอบค่ามาตรฐานของกรมทางหลวง/ทม. หรือวัดระยะจากแผนที่ดาวเทียม Google Earth ในจุดเกิดเหตุจริง** `[ยังไม่ยืนยัน ตรวจแหล่งทางการเสมอ]`) แล้วนับจำนวนเฟรมที่รถวิ่งจากจุด A ไปจุด B ด้วยมือ คำนวณเป็น $v_{\text{ref}} = \frac{\Delta d}{\Delta \text{frames} / \text{FPS}} \times 3.6$ km/h

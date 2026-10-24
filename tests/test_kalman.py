@@ -16,11 +16,14 @@ class TestCoordinateConversions:
         assert np.allclose(box_xyxy, recovered_xyxy, atol=1e-4)
 
     def test_round_trip_2d(self):
-        boxes_xyxy = np.array([
-            [10.0, 20.0, 110.0, 120.0],
-            [50.0, 60.0, 200.0, 360.0],
-            [0.0, 0.0, 50.0, 100.0],
-        ], dtype=np.float32)
+        boxes_xyxy = np.array(
+            [
+                [10.0, 20.0, 110.0, 120.0],
+                [50.0, 60.0, 200.0, 360.0],
+                [0.0, 0.0, 50.0, 100.0],
+            ],
+            dtype=np.float32,
+        )
         xyah = xyxy_to_xyah(boxes_xyxy)
         assert xyah.shape == (3, 4)
         recovered_xyxy = xyah_to_xyxy(xyah)
@@ -100,4 +103,3 @@ class TestKalmanBoxFilter:
         kf = KalmanBoxFilter(np.array([10.0, 10.0, 1.0, 20.0]))
         with pytest.raises(ValueError):
             kf.update(np.array([1.0, 2.0]))
-

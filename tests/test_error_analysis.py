@@ -134,10 +134,13 @@ def test_classify_frame_errors_background_fp():
 def test_classify_frame_errors_missed_gt_tags():
     """Completely missed small occluded GT must be tagged appropriately."""
     # Two overlapping GT boxes (small boxes < 32px)
-    gt_boxes = np.array([
-        [10, 10, 30, 30],  # area = 400 < 1024 -> small_box
-        [15, 15, 35, 35],  # overlapping -> occluded
-    ], dtype=np.float32)
+    gt_boxes = np.array(
+        [
+            [10, 10, 30, 30],  # area = 400 < 1024 -> small_box
+            [15, 15, 35, 35],  # overlapping -> occluded
+        ],
+        dtype=np.float32,
+    )
     gt_classes = np.array([1, 1], dtype=np.int64)
 
     # Zero predictions
@@ -198,18 +201,22 @@ def test_select_stratified_top_errors_represents_all_categories():
     """Stratified top-K selection includes all 4 categories even if one dominates in count."""
     errors = []
     for i in range(40):
-        errors.append({
-            "image_id": f"fn_{i}",
-            "error_type": "missed_gt_fn",
-            "severity_score": 0.99,
-        })
+        errors.append(
+            {
+                "image_id": f"fn_{i}",
+                "error_type": "missed_gt_fn",
+                "severity_score": 0.99,
+            }
+        )
     for cat in ["class_confusion", "localization_error", "background_fp"]:
         for i in range(5):
-            errors.append({
-                "image_id": f"{cat}_{i}",
-                "error_type": cat,
-                "severity_score": 0.50 - i * 0.05,
-            })
+            errors.append(
+                {
+                    "image_id": f"{cat}_{i}",
+                    "error_type": cat,
+                    "severity_score": 0.50 - i * 0.05,
+                }
+            )
 
     top_20 = select_stratified_top_errors(errors, top_k=20)
     assert len(top_20) == 20

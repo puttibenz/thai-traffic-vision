@@ -175,8 +175,7 @@ def copy_and_sanitize_split(
             if boxes:
                 sanitized = sanitize_yolo_boxes(np.array(boxes, dtype=np.float32))
                 out_lines = [
-                    f"{int(b[0])} {b[1]:.6f} {b[2]:.6f} {b[3]:.6f} {b[4]:.6f}"
-                    for b in sanitized
+                    f"{int(b[0])} {b[1]:.6f} {b[2]:.6f} {b[3]:.6f} {b[4]:.6f}" for b in sanitized
                 ]
                 (dest_lbl / lbl_p.name).write_text("\n".join(out_lines), encoding="utf-8")
             else:
@@ -221,15 +220,17 @@ def generate_eda_markdown(stats: dict, output_path: Path) -> None:
             f"{s['total_boxes']} | {notes} |"
         )
 
-    lines.extend([
-        "",
-        "---",
-        "",
-        "## 2. การกระจายตัวของคลาสยานพาหนะ 5 คลาส (Class Distribution & Imbalance)",
-        "",
-        "| คลาส (Class ID) | Train (%) | Dev (%) | Test (%) | รวมทั้งหมด (กล่อง) |",
-        "|---|:---:|:---:|:---:|:---:|",
-    ])
+    lines.extend(
+        [
+            "",
+            "---",
+            "",
+            "## 2. การกระจายตัวของคลาสยานพาหนะ 5 คลาส (Class Distribution & Imbalance)",
+            "",
+            "| คลาส (Class ID) | Train (%) | Dev (%) | Test (%) | รวมทั้งหมด (กล่อง) |",
+            "|---|:---:|:---:|:---:|:---:|",
+        ]
+    )
 
     for cls_name in TARGET_CLASSES:
         tr = stats["splits"]["train"]["class_counts"][cls_name]
@@ -244,36 +245,38 @@ def generate_eda_markdown(stats: dict, output_path: Path) -> None:
             f"{ts} ({ts_pct}%) | **{tot}** |"
         )
 
-    lines.extend([
-        "",
-        "---",
-        "",
-        "## 3. การกระจายตัวของขนาด Bounding Box ตามเกณฑ์ COCO",
-        "",
-        "| ขนาด (COCO Size) | นิยามพื้นที่ | Train (%) | Dev (%) | Test (%) | ผลกระทบต่อโมเดล |",
-        "|---|---|:---:|:---:|:---:|---|",
-        (
-            f"| **Small** | $< 32 \\times 32$ px | "
-            f"{stats['splits']['train']['box_size_percentages']['small']}% | "
-            f"{stats['splits']['dev']['box_size_percentages']['small']}% | "
-            f"{stats['splits']['test']['box_size_percentages']['small']}% | "
-            "รถและมอเตอร์ไซค์ที่อยู่ไกลกล้องในมุมสูง (`overview_cctv`) |"
-        ),
-        (
-            f"| **Medium** | $32^2$ ถึง $96^2$ px | "
-            f"{stats['splits']['train']['box_size_percentages']['medium']}% | "
-            f"{stats['splits']['dev']['box_size_percentages']['medium']}% | "
-            f"{stats['splits']['test']['box_size_percentages']['medium']}% | "
-            "ยานพาหนะระยะกลางถนน |"
-        ),
-        (
-            f"| **Large** | $\\ge 96 \\times 96$ px | "
-            f"{stats['splits']['train']['box_size_percentages']['large']}% | "
-            f"{stats['splits']['dev']['box_size_percentages']['large']}% | "
-            f"{stats['splits']['test']['box_size_percentages']['large']}% | "
-            "รถระยะประชิดหรือมุมซูมอ่านป้าย (`gate_alpr`) |"
-        ),
-    ])
+    lines.extend(
+        [
+            "",
+            "---",
+            "",
+            "## 3. การกระจายตัวของขนาด Bounding Box ตามเกณฑ์ COCO",
+            "",
+            "| ขนาด (COCO Size) | นิยามพื้นที่ | Train (%) | Dev (%) | Test (%) | ผลกระทบต่อโมเดล |",
+            "|---|---|:---:|:---:|:---:|---|",
+            (
+                f"| **Small** | $< 32 \\times 32$ px | "
+                f"{stats['splits']['train']['box_size_percentages']['small']}% | "
+                f"{stats['splits']['dev']['box_size_percentages']['small']}% | "
+                f"{stats['splits']['test']['box_size_percentages']['small']}% | "
+                "รถและมอเตอร์ไซค์ที่อยู่ไกลกล้องในมุมสูง (`overview_cctv`) |"
+            ),
+            (
+                f"| **Medium** | $32^2$ ถึง $96^2$ px | "
+                f"{stats['splits']['train']['box_size_percentages']['medium']}% | "
+                f"{stats['splits']['dev']['box_size_percentages']['medium']}% | "
+                f"{stats['splits']['test']['box_size_percentages']['medium']}% | "
+                "ยานพาหนะระยะกลางถนน |"
+            ),
+            (
+                f"| **Large** | $\\ge 96 \\times 96$ px | "
+                f"{stats['splits']['train']['box_size_percentages']['large']}% | "
+                f"{stats['splits']['dev']['box_size_percentages']['large']}% | "
+                f"{stats['splits']['test']['box_size_percentages']['large']}% | "
+                "รถระยะประชิดหรือมุมซูมอ่านป้าย (`gate_alpr`) |"
+            ),
+        ]
+    )
 
     # Compute dynamic engineering insights for Week 4
     train_split = stats["splits"]["train"]
@@ -292,28 +295,30 @@ def generate_eda_markdown(stats: dict, output_path: Path) -> None:
     dv_small = stats["splits"]["dev"]["box_size_percentages"]["small"]
     ts_small = stats["splits"]["test"]["box_size_percentages"]["small"]
 
-    lines.extend([
-        "",
-        "---",
-        "",
-        "## 4. ข้อสรุปเชิงวิศวกรรมสำหรับ Week 4 (Fine-tuning Strategy)",
-        (
-            "1. **สถานะป้ายกำกับ (`det_eval_v1_draft`):** ป้ายกำกับใน `dev` และ `test` ปัจจุบันเป็น "
-            "`[ป้ายร่างจากโมเดล (Draft) — ต้องตรวจแก้ด้วยตา 100% ใน CVAT ก่อนใช้วัดผลจริง]` "
-            "(โดยคลาส `pickup` มาจาก Heuristic Candidate Assistance เพื่อช่วยลดเวลาตีกรอบ)"
-        ),
-        (
-            f"2. **การกระจายตัวของคลาสในชุด Train:** คลาส `pickup` มีทั้งหมด {tr_pickup} กล่อง "
-            f"({tr_pickup_pct}%) และคลาสที่มีสัดส่วนน้อยที่สุดใน Train คือ `{min_cls}` "
-            f"มี {min_count} กล่อง ({min_pct}%) แนะนำให้พิจารณา Class-weighted Loss "
-            "หรือ Augmentation เพิ่มเติมใน Week 4"
-        ),
-        (
-            f"3. **สเกลวัตถุและคำแนะนำค่า `imgsz`:** ชุด Train มีวัตถุขนาดเล็ก (Small) {tr_small}% "
-            f"เทียบกับ Dev ({dv_small}%) และ Test ({ts_small}%) "
-            "แนะนำให้เริ่ม Fine-tune ที่ `imgsz=640` และหาก VRAM พอให้ทดลอง `imgsz=960`"
-        ),
-    ])
+    lines.extend(
+        [
+            "",
+            "---",
+            "",
+            "## 4. ข้อสรุปเชิงวิศวกรรมสำหรับ Week 4 (Fine-tuning Strategy)",
+            (
+                "1. **สถานะป้ายกำกับ (`det_eval_v1_draft`):** ป้ายกำกับใน `dev` และ `test` ปัจจุบันเป็น "
+                "`[ป้ายร่างจากโมเดล (Draft) — ต้องตรวจแก้ด้วยตา 100% ใน CVAT ก่อนใช้วัดผลจริง]` "
+                "(โดยคลาส `pickup` มาจาก Heuristic Candidate Assistance เพื่อช่วยลดเวลาตีกรอบ)"
+            ),
+            (
+                f"2. **การกระจายตัวของคลาสในชุด Train:** คลาส `pickup` มีทั้งหมด {tr_pickup} กล่อง "
+                f"({tr_pickup_pct}%) และคลาสที่มีสัดส่วนน้อยที่สุดใน Train คือ `{min_cls}` "
+                f"มี {min_count} กล่อง ({min_pct}%) แนะนำให้พิจารณา Class-weighted Loss "
+                "หรือ Augmentation เพิ่มเติมใน Week 4"
+            ),
+            (
+                f"3. **สเกลวัตถุและคำแนะนำค่า `imgsz`:** ชุด Train มีวัตถุขนาดเล็ก (Small) {tr_small}% "
+                f"เทียบกับ Dev ({dv_small}%) และ Test ({ts_small}%) "
+                "แนะนำให้เริ่ม Fine-tune ที่ `imgsz=640` และหาก VRAM พอให้ทดลอง `imgsz=960`"
+            ),
+        ]
+    )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text("\n".join(lines), encoding="utf-8")
@@ -379,14 +384,10 @@ def main() -> None:
     test_prefixes = cfg.get("split_scenes", {}).get("test", ["scene_02_gate"])
 
     eval_images = list_image_files(eval_dir / "images")
-    dev_images = [
-        p for p in eval_images if any(p.stem.startswith(sc) for sc in dev_prefixes)
-    ]
+    dev_images = [p for p in eval_images if any(p.stem.startswith(sc) for sc in dev_prefixes)]
     dev_labels = [eval_dir / "labels" / f"{p.stem}.txt" for p in dev_images]
 
-    test_images = [
-        p for p in eval_images if any(p.stem.startswith(sc) for sc in test_prefixes)
-    ]
+    test_images = [p for p in eval_images if any(p.stem.startswith(sc) for sc in test_prefixes)]
     test_labels = [eval_dir / "labels" / f"{p.stem}.txt" for p in test_images]
 
     # 2. Collect candidate files for train from external (.jpg, .jpeg, .png)
@@ -453,9 +454,7 @@ def main() -> None:
     stats_test["scenes"] = sorted(split_scenes["test"])
 
     total_imgs = len(train_kept_imgs) + len(dev_images) + len(test_images)
-    total_boxes = (
-        stats_train["total_boxes"] + stats_dev["total_boxes"] + stats_test["total_boxes"]
-    )
+    total_boxes = stats_train["total_boxes"] + stats_dev["total_boxes"] + stats_test["total_boxes"]
 
     eda_stats = {
         "generated_at": "2026-10-22",

@@ -86,16 +86,18 @@ def extract_clip_and_generate_tracks(
 
             for b, tid, s, c in zip(boxes, track_ids, scores, classes, strict=False):
                 if 0 <= c < len(TARGET_CLASSES):
-                    records.append((
-                        f_idx,
-                        int(tid),
-                        float(b[0]),
-                        float(b[1]),
-                        float(b[2]),
-                        float(b[3]),
-                        float(s),
-                        int(c),
-                    ))
+                    records.append(
+                        (
+                            f_idx,
+                            int(tid),
+                            float(b[0]),
+                            float(b[1]),
+                            float(b[2]),
+                            float(b[3]),
+                            float(s),
+                            int(c),
+                        )
+                    )
 
     cap.release()
 

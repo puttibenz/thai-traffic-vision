@@ -230,9 +230,7 @@ def compute_map(
         return 0.0, 0.0
 
     candidates = (
-        classes_to_include
-        if classes_to_include is not None
-        else list(class_metrics.keys())
+        classes_to_include if classes_to_include is not None else list(class_metrics.keys())
     )
 
     ap50_vals: list[float] = []

@@ -104,10 +104,10 @@ class TestBoxSanitization:
         boxes = np.array(
             [
                 [-1.0, 0.5, 0.5, 0.2, 0.2],  # negative class ID
-                [5.0, 0.5, 0.5, 0.2, 0.2],   # out of range (>= 5)
+                [5.0, 0.5, 0.5, 0.2, 0.2],  # out of range (>= 5)
                 [10.0, 0.5, 0.5, 0.2, 0.2],  # far out of range
-                [0.0, 0.5, 0.5, 0.2, 0.2],   # valid car
-                [4.0, 0.5, 0.5, 0.2, 0.2],   # valid bus
+                [0.0, 0.5, 0.5, 0.2, 0.2],  # valid car
+                [4.0, 0.5, 0.5, 0.2, 0.2],  # valid bus
             ],
             dtype=np.float32,
         )
@@ -220,9 +220,7 @@ class TestSceneExtraction:
         assert extract_scene_id("scene_02_gate_frame_01254") == "scene_02_gate"
         assert extract_scene_id("ext_scene_03_highway_frame_00001") == "ext_scene_03_highway"
 
-    def test_filter_non_eval_scene_dirs_blocks_reserved_eval_scenes(
-        self, tmp_path: Path
-    ) -> None:
+    def test_filter_non_eval_scene_dirs_blocks_reserved_eval_scenes(self, tmp_path: Path) -> None:
         s1 = tmp_path / "scene_01_cctv"
         s2 = tmp_path / "scene_03_highway"
         s1.mkdir()
@@ -302,5 +300,3 @@ class TestPickupHeuristic:
             img_aspect=16.0 / 9.0,
         )
         assert res == 0
-
-

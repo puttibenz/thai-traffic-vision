@@ -1,0 +1,872 @@
+{
+  "experiment_id": "EXP-004",
+  "description": "Scene Analytics Benchmark (Line Counting, Zones, Speed)",
+  "sequences": {
+    "seq_01_cctv_early": {
+      "scene_id": "scene_01_cctv",
+      "oracle_gt": {
+        "counting_error": {
+          "overall_error_pct": 0.0,
+          "total_gt": 4,
+          "total_pred": 4,
+          "total_diff": 0,
+          "breakdown": {
+            "line_main": {
+              "inbound": {
+                "bus": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "car": {
+                  "gt": 2,
+                  "pred": 2,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "motorcycle": {
+                  "gt": 2,
+                  "pred": 2,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "pickup": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "truck": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "_total": {
+                  "gt": 4,
+                  "pred": 4,
+                  "diff": 0,
+                  "error_pct": 0.0
+                }
+              },
+              "outbound": {
+                "bus": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "car": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "motorcycle": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "pickup": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "truck": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "_total": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                }
+              }
+            }
+          }
+        },
+        "speed_metrics": {
+          "mae": 7.53,
+          "rmse": 8.17,
+          "max_error": 14.3,
+          "mean_ref": 34.23,
+          "mean_pred": 41.76,
+          "evaluated_tracks": 7
+        }
+      },
+      "bytetrack": {
+        "counting_error": {
+          "overall_error_pct": 75.0,
+          "total_gt": 4,
+          "total_pred": 7,
+          "total_diff": 3,
+          "breakdown": {
+            "line_main": {
+              "inbound": {
+                "bus": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "car": {
+                  "gt": 2,
+                  "pred": 1,
+                  "diff": 1,
+                  "error_pct": 50.0
+                },
+                "motorcycle": {
+                  "gt": 2,
+                  "pred": 5,
+                  "diff": 3,
+                  "error_pct": 150.0
+                },
+                "pickup": {
+                  "gt": 0,
+                  "pred": 1,
+                  "diff": 1,
+                  "error_pct": 100.0
+                },
+                "truck": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "_total": {
+                  "gt": 4,
+                  "pred": 7,
+                  "diff": 3,
+                  "error_pct": 75.0
+                }
+              },
+              "outbound": {
+                "bus": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "car": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "motorcycle": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "pickup": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "truck": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "_total": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                }
+              }
+            }
+          }
+        },
+        "speed_metrics": {
+          "mae": 9.35,
+          "rmse": 9.41,
+          "max_error": 10.4,
+          "mean_ref": 55.45,
+          "mean_pred": 64.8,
+          "evaluated_tracks": 2
+        },
+        "zone_alerts": 5
+      },
+      "sort": {
+        "counting_error": {
+          "overall_error_pct": 275.0,
+          "total_gt": 4,
+          "total_pred": 15,
+          "total_diff": 11,
+          "breakdown": {
+            "line_main": {
+              "inbound": {
+                "bus": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "car": {
+                  "gt": 2,
+                  "pred": 4,
+                  "diff": 2,
+                  "error_pct": 100.0
+                },
+                "motorcycle": {
+                  "gt": 2,
+                  "pred": 5,
+                  "diff": 3,
+                  "error_pct": 150.0
+                },
+                "pickup": {
+                  "gt": 0,
+                  "pred": 4,
+                  "diff": 4,
+                  "error_pct": 400.0
+                },
+                "truck": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "_total": {
+                  "gt": 4,
+                  "pred": 13,
+                  "diff": 9,
+                  "error_pct": 225.0
+                }
+              },
+              "outbound": {
+                "bus": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "car": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "motorcycle": {
+                  "gt": 0,
+                  "pred": 2,
+                  "diff": 2,
+                  "error_pct": 200.0
+                },
+                "pickup": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "truck": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "_total": {
+                  "gt": 0,
+                  "pred": 2,
+                  "diff": 2,
+                  "error_pct": 200.0
+                }
+              }
+            }
+          }
+        },
+        "speed_metrics": {
+          "mae": 0.0,
+          "rmse": 0.0,
+          "max_error": 0.0,
+          "mean_ref": 0.0,
+          "mean_pred": 0.0,
+          "evaluated_tracks": 0
+        },
+        "zone_alerts": 3
+      }
+    },
+    "seq_02_cctv_late": {
+      "scene_id": "scene_01_cctv",
+      "oracle_gt": {
+        "counting_error": {
+          "overall_error_pct": 0.0,
+          "total_gt": 7,
+          "total_pred": 7,
+          "total_diff": 0,
+          "breakdown": {
+            "line_main": {
+              "inbound": {
+                "bus": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "car": {
+                  "gt": 1,
+                  "pred": 1,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "motorcycle": {
+                  "gt": 3,
+                  "pred": 3,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "pickup": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "truck": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "_total": {
+                  "gt": 4,
+                  "pred": 4,
+                  "diff": 0,
+                  "error_pct": 0.0
+                }
+              },
+              "outbound": {
+                "bus": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "car": {
+                  "gt": 1,
+                  "pred": 1,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "motorcycle": {
+                  "gt": 2,
+                  "pred": 2,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "pickup": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "truck": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "_total": {
+                  "gt": 3,
+                  "pred": 3,
+                  "diff": 0,
+                  "error_pct": 0.0
+                }
+              }
+            }
+          }
+        },
+        "speed_metrics": {
+          "mae": 9.96,
+          "rmse": 10.39,
+          "max_error": 13.4,
+          "mean_ref": 24.07,
+          "mean_pred": 34.03,
+          "evaluated_tracks": 7
+        }
+      },
+      "bytetrack": {
+        "counting_error": {
+          "overall_error_pct": 57.14285714285714,
+          "total_gt": 7,
+          "total_pred": 11,
+          "total_diff": 4,
+          "breakdown": {
+            "line_main": {
+              "inbound": {
+                "bus": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "car": {
+                  "gt": 1,
+                  "pred": 3,
+                  "diff": 2,
+                  "error_pct": 200.0
+                },
+                "motorcycle": {
+                  "gt": 3,
+                  "pred": 3,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "pickup": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "truck": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "_total": {
+                  "gt": 4,
+                  "pred": 6,
+                  "diff": 2,
+                  "error_pct": 50.0
+                }
+              },
+              "outbound": {
+                "bus": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "car": {
+                  "gt": 1,
+                  "pred": 0,
+                  "diff": 1,
+                  "error_pct": 100.0
+                },
+                "motorcycle": {
+                  "gt": 2,
+                  "pred": 4,
+                  "diff": 2,
+                  "error_pct": 100.0
+                },
+                "pickup": {
+                  "gt": 0,
+                  "pred": 1,
+                  "diff": 1,
+                  "error_pct": 100.0
+                },
+                "truck": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "_total": {
+                  "gt": 3,
+                  "pred": 5,
+                  "diff": 2,
+                  "error_pct": 66.66666666666666
+                }
+              }
+            }
+          }
+        },
+        "speed_metrics": {
+          "mae": 0.0,
+          "rmse": 0.0,
+          "max_error": 0.0,
+          "mean_ref": 0.0,
+          "mean_pred": 0.0,
+          "evaluated_tracks": 0
+        },
+        "zone_alerts": 0
+      },
+      "sort": {
+        "counting_error": {
+          "overall_error_pct": 857.1428571428571,
+          "total_gt": 7,
+          "total_pred": 67,
+          "total_diff": 60,
+          "breakdown": {
+            "line_main": {
+              "inbound": {
+                "bus": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "car": {
+                  "gt": 1,
+                  "pred": 5,
+                  "diff": 4,
+                  "error_pct": 400.0
+                },
+                "motorcycle": {
+                  "gt": 3,
+                  "pred": 38,
+                  "diff": 35,
+                  "error_pct": 1166.6666666666665
+                },
+                "pickup": {
+                  "gt": 0,
+                  "pred": 4,
+                  "diff": 4,
+                  "error_pct": 400.0
+                },
+                "truck": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "_total": {
+                  "gt": 4,
+                  "pred": 47,
+                  "diff": 43,
+                  "error_pct": 1075.0
+                }
+              },
+              "outbound": {
+                "bus": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "car": {
+                  "gt": 1,
+                  "pred": 4,
+                  "diff": 3,
+                  "error_pct": 300.0
+                },
+                "motorcycle": {
+                  "gt": 2,
+                  "pred": 16,
+                  "diff": 14,
+                  "error_pct": 700.0
+                },
+                "pickup": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "truck": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "_total": {
+                  "gt": 3,
+                  "pred": 20,
+                  "diff": 17,
+                  "error_pct": 566.6666666666667
+                }
+              }
+            }
+          }
+        },
+        "speed_metrics": {
+          "mae": 0.0,
+          "rmse": 0.0,
+          "max_error": 0.0,
+          "mean_ref": 0.0,
+          "mean_pred": 0.0,
+          "evaluated_tracks": 0
+        },
+        "zone_alerts": 0
+      }
+    },
+    "seq_03_gate_main": {
+      "scene_id": "scene_02_gate",
+      "oracle_gt": {
+        "counting_error": {
+          "overall_error_pct": 0.0,
+          "total_gt": 6,
+          "total_pred": 6,
+          "total_diff": 0,
+          "breakdown": {
+            "line_gate": {
+              "inbound": {
+                "bus": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "car": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "motorcycle": {
+                  "gt": 1,
+                  "pred": 1,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "pickup": {
+                  "gt": 2,
+                  "pred": 2,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "truck": {
+                  "gt": 1,
+                  "pred": 1,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "_total": {
+                  "gt": 4,
+                  "pred": 4,
+                  "diff": 0,
+                  "error_pct": 0.0
+                }
+              },
+              "outbound": {
+                "bus": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "car": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "motorcycle": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "pickup": {
+                  "gt": 2,
+                  "pred": 2,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "truck": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "_total": {
+                  "gt": 2,
+                  "pred": 2,
+                  "diff": 0,
+                  "error_pct": 0.0
+                }
+              }
+            }
+          }
+        },
+        "speed_metrics": {}
+      },
+      "bytetrack": {
+        "counting_error": {
+          "overall_error_pct": 50.0,
+          "total_gt": 6,
+          "total_pred": 9,
+          "total_diff": 3,
+          "breakdown": {
+            "line_gate": {
+              "inbound": {
+                "bus": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "car": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "motorcycle": {
+                  "gt": 1,
+                  "pred": 1,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "pickup": {
+                  "gt": 2,
+                  "pred": 4,
+                  "diff": 2,
+                  "error_pct": 100.0
+                },
+                "truck": {
+                  "gt": 1,
+                  "pred": 1,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "_total": {
+                  "gt": 4,
+                  "pred": 6,
+                  "diff": 2,
+                  "error_pct": 50.0
+                }
+              },
+              "outbound": {
+                "bus": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "car": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "motorcycle": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "pickup": {
+                  "gt": 2,
+                  "pred": 3,
+                  "diff": 1,
+                  "error_pct": 50.0
+                },
+                "truck": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "_total": {
+                  "gt": 2,
+                  "pred": 3,
+                  "diff": 1,
+                  "error_pct": 50.0
+                }
+              }
+            }
+          }
+        },
+        "speed_metrics": {},
+        "zone_alerts": 0
+      },
+      "sort": {
+        "counting_error": {
+          "overall_error_pct": 283.33333333333337,
+          "total_gt": 6,
+          "total_pred": 23,
+          "total_diff": 17,
+          "breakdown": {
+            "line_gate": {
+              "inbound": {
+                "bus": {
+                  "gt": 0,
+                  "pred": 1,
+                  "diff": 1,
+                  "error_pct": 100.0
+                },
+                "car": {
+                  "gt": 0,
+                  "pred": 2,
+                  "diff": 2,
+                  "error_pct": 200.0
+                },
+                "motorcycle": {
+                  "gt": 1,
+                  "pred": 1,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "pickup": {
+                  "gt": 2,
+                  "pred": 11,
+                  "diff": 9,
+                  "error_pct": 450.0
+                },
+                "truck": {
+                  "gt": 1,
+                  "pred": 1,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "_total": {
+                  "gt": 4,
+                  "pred": 16,
+                  "diff": 12,
+                  "error_pct": 300.0
+                }
+              },
+              "outbound": {
+                "bus": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "car": {
+                  "gt": 0,
+                  "pred": 1,
+                  "diff": 1,
+                  "error_pct": 100.0
+                },
+                "motorcycle": {
+                  "gt": 0,
+                  "pred": 0,
+                  "diff": 0,
+                  "error_pct": 0.0
+                },
+                "pickup": {
+                  "gt": 2,
+                  "pred": 4,
+                  "diff": 2,
+                  "error_pct": 100.0
+                },
+                "truck": {
+                  "gt": 0,
+                  "pred": 2,
+                  "diff": 2,
+                  "error_pct": 200.0
+                },
+                "_total": {
+                  "gt": 2,
+                  "pred": 7,
+                  "diff": 5,
+                  "error_pct": 250.0
+                }
+              }
+            }
+          }
+        },
+        "speed_metrics": {},
+        "zone_alerts": 0
+      }
+    }
+  },
+  "overall_summary": {
+    "overall_counting_error_pct": 58.82,
+    "total_gt_counts": 17,
+    "total_pred_counts_bytetrack": 27,
+    "mean_speed_mae_kmh": 9.35,
+    "exit_criteria_counting_met": false,
+    "exit_criteria_speed_met": true
+  }
+}

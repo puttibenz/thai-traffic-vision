@@ -1,0 +1,46 @@
+{
+  "scene_id": "scene_01_cctv",
+  "scene_profile": "overview_cctv",
+  "fps": 30.0,
+  "resolution": [1920, 1080],
+  "description": "Asok Intersection CCTV high-angle view (overview_cctv profile)",
+  "counting_lines": [
+    {
+      "line_id": "line_main",
+      "p1": [350.0, 750.0],
+      "p2": [1200.0, 750.0],
+      "inbound_direction": "downward",
+      "hysteresis_px": 8.0
+    }
+  ],
+  "zones": [
+    {
+      "zone_id": "zone_crosswalk_box",
+      "polygon": [
+        [350.0, 480.0],
+        [1100.0, 480.0],
+        [1150.0, 680.0],
+        [300.0, 680.0]
+      ],
+      "max_dwell_sec": 5.0,
+      "max_speed_mps": 1.5,
+      "max_speed_px_s": 25.0,
+      "grace_frames": 5
+    }
+  ],
+  "homography": {
+    "image_points": [
+      [350.0, 500.0],
+      [1050.0, 500.0],
+      [1350.0, 950.0],
+      [150.0, 950.0]
+    ],
+    "world_points": [
+      [0.0, 0.0],
+      [15.0, 0.0],
+      [15.0, 30.0],
+      [0.0, 30.0]
+    ],
+    "unit": "meters"
+  }
+}

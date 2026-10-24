@@ -253,9 +253,7 @@ def run_error_analysis(
             else np.zeros((0, 4), dtype=np.float32)
         )
         g_classes = (
-            np.array([g[0] for g in gts], dtype=np.int64)
-            if gts
-            else np.zeros(0, dtype=np.int64)
+            np.array([g[0] for g in gts], dtype=np.int64) if gts else np.zeros(0, dtype=np.int64)
         )
 
         frame_errs = classify_frame_errors(
@@ -299,7 +297,7 @@ def run_error_analysis(
                 continue
 
             err_tag = err["error_type"]
-            out_filename = f"rank{rank+1:02d}_{img_id}_{err_tag}.jpg"
+            out_filename = f"rank{rank + 1:02d}_{img_id}_{err_tag}.jpg"
             out_path = visual_dir / out_filename
 
             render_error_visualization(

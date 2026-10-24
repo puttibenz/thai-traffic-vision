@@ -102,9 +102,7 @@ def ingest_roboflow_dataset(
             if src_cls in id_mapping:
                 target_cls = id_mapping[src_cls]
                 coords = [float(p) for p in parts[1:5]]
-                mapped_boxes.append(
-                    [float(target_cls), coords[0], coords[1], coords[2], coords[3]]
-                )
+                mapped_boxes.append([float(target_cls), coords[0], coords[1], coords[2], coords[3]])
 
         if mapped_boxes:
             sanitized = sanitize_yolo_boxes(np.array(mapped_boxes, dtype=np.float32))
@@ -114,9 +112,7 @@ def ingest_roboflow_dataset(
                 lines_out = [
                     f"{int(b[0])} {b[1]:.6f} {b[2]:.6f} {b[3]:.6f} {b[4]:.6f}" for b in sanitized
                 ]
-                (out_labels / f"{dest_stem}.txt").write_text(
-                    "\n".join(lines_out), encoding="utf-8"
-                )
+                (out_labels / f"{dest_stem}.txt").write_text("\n".join(lines_out), encoding="utf-8")
                 total_converted += 1
 
     print(f"[+] Successfully ingested {total_converted} images from Roboflow dataset.")
@@ -199,9 +195,7 @@ def extract_non_eval_train_scenes(
             sanitized = sanitize_yolo_boxes(np.array(boxes, dtype=np.float32)) if boxes else []
             stem = f"{scene_id}_frame_{frame_idx:05d}"
             cv2.imwrite(str(out_images / f"{stem}.jpg"), frame)
-            lines = [
-                f"{int(b[0])} {b[1]:.6f} {b[2]:.6f} {b[3]:.6f} {b[4]:.6f}" for b in sanitized
-            ]
+            lines = [f"{int(b[0])} {b[1]:.6f} {b[2]:.6f} {b[3]:.6f} {b[4]:.6f}" for b in sanitized]
             (out_labels / f"{stem}.txt").write_text("\n".join(lines), encoding="utf-8")
             total_extracted += 1
 
