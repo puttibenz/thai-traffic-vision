@@ -1,5 +1,4 @@
-"""Tests for detection metrics: PR curves, AP, mAP, and parity with pycocotools.
-"""
+"""Tests for detection metrics: PR curves, AP, mAP, and parity with pycocotools."""
 
 from __future__ import annotations
 
@@ -188,9 +187,7 @@ class TestParityWithPycocotools:
         coco_ap50_95 = float(coco_eval.stats[0])  # AP@[.5:.95]
 
         # Evaluate with custom evaluate_class_ap
-        gt_boxes = {
-            1: np.array([[10, 10, 60, 60], [100, 100, 160, 160]], dtype=np.float32)
-        }
+        gt_boxes = {1: np.array([[10, 10, 60, 60], [100, 100, 160, 160]], dtype=np.float32)}
         pred_boxes = np.array(
             [
                 [10, 10, 60, 60],

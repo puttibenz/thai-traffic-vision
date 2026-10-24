@@ -97,18 +97,20 @@ def classify_frame_errors(
 
         if num_gts == 0:
             # Pure background False Positive
-            errors.append({
-                "image_id": image_id,
-                "error_type": "background_fp",
-                "subtag": "no_ground_truth_in_frame",
-                "severity_score": p_score,
-                "pred_box": p_box,
-                "pred_class": p_cls_name,
-                "pred_score": p_score,
-                "matched_gt_box": None,
-                "matched_gt_class": None,
-                "iou": 0.0,
-            })
+            errors.append(
+                {
+                    "image_id": image_id,
+                    "error_type": "background_fp",
+                    "subtag": "no_ground_truth_in_frame",
+                    "severity_score": p_score,
+                    "pred_box": p_box,
+                    "pred_class": p_cls_name,
+                    "pred_score": p_score,
+                    "matched_gt_box": None,
+                    "matched_gt_class": None,
+                    "iou": 0.0,
+                }
+            )
             continue
 
         p_ious = ious[p_idx]
@@ -120,18 +122,20 @@ def classify_frame_errors(
 
         if max_iou < iou_bg_thr:
             # Prediction has negligible overlap with any ground truth box
-            errors.append({
-                "image_id": image_id,
-                "error_type": "background_fp",
-                "subtag": "background_clutter",
-                "severity_score": p_score,
-                "pred_box": p_box,
-                "pred_class": p_cls_name,
-                "pred_score": p_score,
-                "matched_gt_box": None,
-                "matched_gt_class": None,
-                "iou": max_iou,
-            })
+            errors.append(
+                {
+                    "image_id": image_id,
+                    "error_type": "background_fp",
+                    "subtag": "background_clutter",
+                    "severity_score": p_score,
+                    "pred_box": p_box,
+                    "pred_class": p_cls_name,
+                    "pred_score": p_score,
+                    "matched_gt_box": None,
+                    "matched_gt_class": None,
+                    "iou": max_iou,
+                }
+            )
         elif max_iou >= iou_match_thr:
             if p_cls == g_cls:
                 if best_gt_idx not in matched_gt:
@@ -139,62 +143,70 @@ def classify_frame_errors(
                     matched_gt.add(best_gt_idx)
                 else:
                     # Duplicate detection on an already claimed GT
-                    errors.append({
+                    errors.append(
+                        {
+                            "image_id": image_id,
+                            "error_type": "localization_error",
+                            "subtag": "duplicate_box",
+                            "severity_score": p_score,
+                            "pred_box": p_box,
+                            "pred_class": p_cls_name,
+                            "pred_score": p_score,
+                            "matched_gt_box": g_box,
+                            "matched_gt_class": g_cls_name,
+                            "iou": max_iou,
+                        }
+                    )
+            else:
+                # High overlap with GT, but predicted the wrong class!
+                covered_by_pred_error_gt.add(best_gt_idx)
+                errors.append(
+                    {
                         "image_id": image_id,
-                        "error_type": "localization_error",
-                        "subtag": "duplicate_box",
-                        "severity_score": p_score,
+                        "error_type": "class_confusion",
+                        "subtag": f"{p_cls_name}_confused_as_{g_cls_name}",
+                        "severity_score": p_score * max_iou,
                         "pred_box": p_box,
                         "pred_class": p_cls_name,
                         "pred_score": p_score,
                         "matched_gt_box": g_box,
                         "matched_gt_class": g_cls_name,
                         "iou": max_iou,
-                    })
-            else:
-                # High overlap with GT, but predicted the wrong class!
-                covered_by_pred_error_gt.add(best_gt_idx)
-                errors.append({
-                    "image_id": image_id,
-                    "error_type": "class_confusion",
-                    "subtag": f"{p_cls_name}_confused_as_{g_cls_name}",
-                    "severity_score": p_score * max_iou,
-                    "pred_box": p_box,
-                    "pred_class": p_cls_name,
-                    "pred_score": p_score,
-                    "matched_gt_box": g_box,
-                    "matched_gt_class": g_cls_name,
-                    "iou": max_iou,
-                })
+                    }
+                )
         else:
             # iou_bg_thr <= max_iou < iou_match_thr
             covered_by_pred_error_gt.add(best_gt_idx)
             if p_cls == g_cls:
-                errors.append({
-                    "image_id": image_id,
-                    "error_type": "localization_error",
-                    "subtag": "poor_overlap",
-                    "severity_score": p_score * (1.0 - max_iou),
-                    "pred_box": p_box,
-                    "pred_class": p_cls_name,
-                    "pred_score": p_score,
-                    "matched_gt_box": g_box,
-                    "matched_gt_class": g_cls_name,
-                    "iou": max_iou,
-                })
+                errors.append(
+                    {
+                        "image_id": image_id,
+                        "error_type": "localization_error",
+                        "subtag": "poor_overlap",
+                        "severity_score": p_score * (1.0 - max_iou),
+                        "pred_box": p_box,
+                        "pred_class": p_cls_name,
+                        "pred_score": p_score,
+                        "matched_gt_box": g_box,
+                        "matched_gt_class": g_cls_name,
+                        "iou": max_iou,
+                    }
+                )
             else:
-                errors.append({
-                    "image_id": image_id,
-                    "error_type": "class_confusion",
-                    "subtag": f"low_iou_{p_cls_name}_confused_as_{g_cls_name}",
-                    "severity_score": p_score * max_iou,
-                    "pred_box": p_box,
-                    "pred_class": p_cls_name,
-                    "pred_score": p_score,
-                    "matched_gt_box": g_box,
-                    "matched_gt_class": g_cls_name,
-                    "iou": max_iou,
-                })
+                errors.append(
+                    {
+                        "image_id": image_id,
+                        "error_type": "class_confusion",
+                        "subtag": f"low_iou_{p_cls_name}_confused_as_{g_cls_name}",
+                        "severity_score": p_score * max_iou,
+                        "pred_box": p_box,
+                        "pred_class": p_cls_name,
+                        "pred_score": p_score,
+                        "matched_gt_box": g_box,
+                        "matched_gt_class": g_cls_name,
+                        "iou": max_iou,
+                    }
+                )
 
     # 3. Analyze Unmatched Ground Truth (False Negatives)
     for g_idx in range(num_gts):
@@ -251,19 +263,21 @@ def classify_frame_errors(
         norm_area = min(1.0, area_px / (img_area * 0.05))
         severity = float(np.clip(np.sqrt(norm_area) * (1.0 - max_iou_on_gt), 0.0, 1.0))
 
-        errors.append({
-            "image_id": image_id,
-            "error_type": "missed_gt_fn",
-            "subtag": "+".join(subtags),
-            "severity_score": severity,
-            "pred_box": None,
-            "pred_class": best_pred_cls_name,
-            "pred_score": best_pred_score,
-            "matched_gt_box": g_box,
-            "matched_gt_class": g_cls_name,
-            "iou": max_iou_on_gt,
-            "area_px": area_px,
-        })
+        errors.append(
+            {
+                "image_id": image_id,
+                "error_type": "missed_gt_fn",
+                "subtag": "+".join(subtags),
+                "severity_score": severity,
+                "pred_box": None,
+                "pred_class": best_pred_cls_name,
+                "pred_score": best_pred_score,
+                "matched_gt_box": g_box,
+                "matched_gt_class": g_cls_name,
+                "iou": max_iou_on_gt,
+                "area_px": area_px,
+            }
+        )
 
     return errors
 

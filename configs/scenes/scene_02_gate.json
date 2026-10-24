@@ -1,0 +1,46 @@
+{
+  "scene_id": "scene_02_gate",
+  "scene_profile": "gate_alpr",
+  "fps": 50.0,
+  "resolution": [1920, 1080],
+  "description": "Henri Dunant / Siam Gate Road-level near view (gate_alpr profile)",
+  "counting_lines": [
+    {
+      "line_id": "line_gate",
+      "p1": [400.0, 800.0],
+      "p2": [1600.0, 800.0],
+      "inbound_direction": "downward",
+      "hysteresis_px": 8.0
+    }
+  ],
+  "zones": [
+    {
+      "zone_id": "zone_gate_lane",
+      "polygon": [
+        [600.0, 650.0],
+        [1400.0, 650.0],
+        [1650.0, 950.0],
+        [350.0, 950.0]
+      ],
+      "max_dwell_sec": 4.0,
+      "max_speed_mps": 2.0,
+      "max_speed_px_s": 30.0,
+      "grace_frames": 5
+    }
+  ],
+  "homography": {
+    "image_points": [
+      [700.0, 680.0],
+      [1300.0, 680.0],
+      [1550.0, 950.0],
+      [450.0, 950.0]
+    ],
+    "world_points": [
+      [0.0, 0.0],
+      [7.0, 0.0],
+      [7.0, 18.0],
+      [0.0, 18.0]
+    ],
+    "unit": "meters"
+  }
+}

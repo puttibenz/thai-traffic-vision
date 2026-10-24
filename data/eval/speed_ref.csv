@@ -1,0 +1,15 @@
+sequence,track_id,class,dist_meters,duration_sec,speed_kmh
+seq_01_cctv_early,10,pickup,12.79,2.43,18.9
+seq_01_cctv_early,16,car,17.04,0.67,92.0
+seq_01_cctv_early,71,motorcycle,17.29,2.50,24.9
+seq_01_cctv_early,75,car,28.60,3.57,28.9
+seq_01_cctv_early,81,car,28.82,5.53,18.8
+seq_01_cctv_early,998,car,28.27,3.87,26.3
+seq_01_cctv_early,2206,motorcycle,23.99,2.90,29.8
+seq_02_cctv_late,1,car,18.22,2.93,22.4
+seq_02_cctv_late,2,car,10.98,1.40,28.2
+seq_02_cctv_late,216,car,19.36,2.47,28.3
+seq_02_cctv_late,626,car,24.41,3.73,23.5
+seq_02_cctv_late,1008,car,25.19,4.13,21.9
+seq_02_cctv_late,1399,car,22.69,3.70,22.1
+seq_02_cctv_late,2045,car,16.40,2.67,22.1

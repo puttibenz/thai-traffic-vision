@@ -196,9 +196,7 @@ def main() -> None:
     parser.add_argument(
         "--project", type=Path, default=Path("runs/train"), help="Project save directory"
     )
-    parser.add_argument(
-        "--mosaic", type=float, default=1.0, help="Mosaic augmentation probability"
-    )
+    parser.add_argument("--mosaic", type=float, default=1.0, help="Mosaic augmentation probability")
     parser.add_argument(
         "--close-mosaic", type=int, default=10, help="Disable mosaic for final N epochs"
     )

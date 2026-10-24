@@ -245,20 +245,12 @@ def evaluate_predictions(
                     p_imgs.append(img_idx)
 
         p_boxes_arr = (
-            np.array(p_boxes, dtype=np.float32)
-            if p_boxes
-            else np.zeros((0, 4), dtype=np.float32)
+            np.array(p_boxes, dtype=np.float32) if p_boxes else np.zeros((0, 4), dtype=np.float32)
         )
         p_scores_arr = (
-            np.array(p_scores, dtype=np.float32)
-            if p_scores
-            else np.zeros((0,), dtype=np.float32)
+            np.array(p_scores, dtype=np.float32) if p_scores else np.zeros((0,), dtype=np.float32)
         )
-        p_imgs_arr = (
-            np.array(p_imgs, dtype=np.int64)
-            if p_imgs
-            else np.zeros((0,), dtype=np.int64)
-        )
+        p_imgs_arr = np.array(p_imgs, dtype=np.int64) if p_imgs else np.zeros((0,), dtype=np.int64)
 
         cls_metric = evaluate_class_ap(
             pred_boxes_all=p_boxes_arr,
