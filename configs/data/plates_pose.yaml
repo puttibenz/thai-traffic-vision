@@ -1,0 +1,20 @@
+# Dataset configuration for Thai License Plate 4-Corner Pose Estimation (YOLO11n-pose)
+# Phase 3: Thai ALPR / Week 8 (Issue #33 / W08-1)
+
+path: data/processed/plates_pose
+train: train/images
+val: dev/images
+test: test/images
+
+# Keypoint configuration: 4 corners of license plate
+# [top-left (0), top-right (1), bottom-right (2), bottom-left (3)]
+# Format per keypoint: (x, y, visibility) where visibility: 0=absent, 1=hidden, 2=visible
+kpt_shape: [4, 3]
+
+# Horizontal flip index mapping (TL <-> TR, BL <-> BR)
+flip_idx: [1, 0, 3, 2]
+
+# Class configuration
+nc: 1
+names:
+  0: license_plate
