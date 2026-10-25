@@ -1,0 +1,17 @@
+{
+  "split": "dev",
+  "total_images": 98,
+  "total_gt_plates": 98,
+  "true_positives": 93,
+  "false_positives": 8,
+  "plate_recall_iou50": 0.949,
+  "plate_precision_iou50": 0.9208,
+  "mean_corner_error_px": 14.1,
+  "mean_sharpness": 337.83,
+  "rectification_methods": {
+    "keypoints": 98,
+    "contour_fallback": 1,
+    "bbox_fallback": 2
+  },
+  "passed_exit_criteria": true
+}

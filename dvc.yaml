@@ -36,3 +36,33 @@ stages:
     metrics:
       - docs/experiments/EXP-002-dev-results.json:
           cache: false
+
+  prepare_plate_pose:
+    cmd: uv run python scripts/prepare_plate_pose.py
+    deps:
+      - scripts/prepare_plate_pose.py
+      - src/alpr/rectify.py
+      - configs/data/plates_pose.yaml
+      - data/raw/external_plates
+    outs:
+      - data/processed/plates_pose
+
+  train_plate_pose:
+    cmd: uv run python scripts/train_plate_pose.py --epochs 50 --batch 16 --export-weights models/yolo11n_plate_pose_v1.pt
+    deps:
+      - scripts/train_plate_pose.py
+      - configs/data/plates_pose.yaml
+      - data/processed/plates_pose
+    outs:
+      - models/yolo11n_plate_pose_v1.pt
+
+  eval_plate_pose:
+    cmd: uv run python scripts/eval_plate_pose.py --weights models/yolo11n_plate_pose_v1.pt --split dev --output-json docs/experiments/EXP-005-plate-pose-dev.json
+    deps:
+      - scripts/eval_plate_pose.py
+      - src/alpr/rectify.py
+      - data/processed/plates_pose/dev
+      - models/yolo11n_plate_pose_v1.pt
+    metrics:
+      - docs/experiments/EXP-005-plate-pose-dev.json:
+          cache: false
