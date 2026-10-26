@@ -384,9 +384,17 @@ def prepare_real_plates_benchmark(
     return len(all_rows)
 
 
+def write_image_safe(path: Path, img: np.ndarray) -> None:
+    """Safely write image to disk, robust against Windows Unicode path encoding."""
+    ext = path.suffix.lower() or ".jpg"
+    success, enc = cv2.imencode(ext, img)
+    if success:
+        enc.tofile(str(path))
+
+
 def generate_synthetic_dataset(
     output_dir: Path,
-    num_samples: int = 1000,
+    num_samples: int = 3000,
     seed: int = 42,
 ) -> int:
     """Generate synthetic Thai license plate dataset for Week 10 CRNN training."""
@@ -409,9 +417,9 @@ def generate_synthetic_dataset(
         top_p = top_dir / f"{stem}.jpg"
         bot_p = bot_dir / f"{stem}.jpg"
 
-        cv2.imwrite(str(full_p), sample.full_plate)
-        cv2.imwrite(str(top_p), sample.top_band)
-        cv2.imwrite(str(bot_p), sample.bottom_band)
+        write_image_safe(full_p, sample.full_plate)
+        write_image_safe(top_p, sample.top_band)
+        write_image_safe(bot_p, sample.bottom_band)
 
         rows.append(
             {
@@ -499,7 +507,7 @@ def main() -> None:
     parser.add_argument(
         "--synth-samples",
         type=int,
-        default=1000,
+        default=3000,
         help="Number of synthetic plates to generate",
     )
     parser.add_argument("--seed", type=int, default=42, help="Random seed")
