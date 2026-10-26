@@ -1,0 +1,28 @@
+{
+  "split": "dev",
+  "num_samples": 29,
+  "device": "cuda",
+  "models": {
+    "easyocr_raw": {
+      "plate_cer": 0.3021,
+      "plate_mean_cer": 0.3003,
+      "plate_exact_match": 0.2069,
+      "province_accuracy": 0.8621,
+      "full_plate_exact_match": 0.2069,
+      "latency_ms_per_plate": 68.04
+    },
+    "easyocr_allowlist": {
+      "plate_cer": 0.3177,
+      "plate_mean_cer": 0.3159,
+      "plate_exact_match": 0.1379,
+      "province_accuracy": 0.8621,
+      "full_plate_exact_match": 0.1379,
+      "latency_ms_per_plate": 55.86
+    },
+    "paddleocr_inspection": {
+      "installed": false,
+      "native_thai_weights": false,
+      "finding": "PaddleOCR PP-OCRv4 does not include official pretrained Thai recognition weights ('th' is unsupported in standard rec models). Digits can be read, but Thai characters require custom training on synthetic Thai data."
+    }
+  }
+}

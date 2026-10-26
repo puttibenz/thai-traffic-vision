@@ -66,3 +66,26 @@ stages:
     metrics:
       - docs/experiments/EXP-005-plate-pose-dev.json:
           cache: false
+
+  prepare_plate_eval:
+    cmd: uv run python scripts/prepare_plate_eval.py
+    deps:
+      - scripts/prepare_plate_eval.py
+      - src/alpr/rectify.py
+      - src/alpr/synth.py
+      - src/evaluation/ocr_eval.py
+      - data/processed/plates_pose
+    outs:
+      - data/eval/plates.csv:
+          cache: false
+      - data/processed/synth_plates
+
+  eval_ocr_baseline:
+    cmd: uv run python scripts/eval_ocr_baseline.py --split dev --output-json docs/experiments/EXP-006-ocr-baseline-dev.json
+    deps:
+      - scripts/eval_ocr_baseline.py
+      - src/evaluation/ocr_eval.py
+      - data/eval/plates.csv
+    metrics:
+      - docs/experiments/EXP-006-ocr-baseline-dev.json:
+          cache: false
