@@ -119,10 +119,14 @@ class SyntheticPlateSample:
     province: str  # Thai province name e.g. "กรุงเทพมหานคร"
 
 
-def find_thai_font_path(custom_path: str | Path | None = None) -> Path | None:
+def find_thai_font_path(
+    custom_path: str | Path | None = None,
+    rng: random.Random | None = None,
+) -> Path | None:
     """Find an available Thai TrueType/OpenType font on the system.
 
     Searches Windows fonts and common Linux paths. Returns None if only fallback is available.
+    Supports random font selection when rng is provided to expose models to diverse font styles.
     """
     if custom_path is not None:
         p = Path(custom_path)
@@ -130,12 +134,12 @@ def find_thai_font_path(custom_path: str | Path | None = None) -> Path | None:
             return p
 
     candidates: list[Path] = [
-        # Windows Fonts
+        # Windows Fonts (headless fonts like Leelawadee + classic fonts like Tahoma)
+        Path(r"C:\Windows\Fonts\leelawdb.ttf"),
+        Path(r"C:\Windows\Fonts\LeelawUI.ttf"),
+        Path(r"C:\Windows\Fonts\leelawad.ttf"),
         Path(r"C:\Windows\Fonts\tahomabd.ttf"),
         Path(r"C:\Windows\Fonts\tahoma.ttf"),
-        Path(r"C:\Windows\Fonts\leelawdb.ttf"),
-        Path(r"C:\Windows\Fonts\leelawad.ttf"),
-        Path(r"C:\Windows\Fonts\LeelawUI.ttf"),
         Path(r"C:\Windows\Fonts\cordia.ttc"),
         Path(r"C:\Windows\Fonts\angsana.ttc"),
         # Linux / Ubuntu Font candidates
@@ -144,10 +148,12 @@ def find_thai_font_path(custom_path: str | Path | None = None) -> Path | None:
         Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
     ]
 
-    for cand in candidates:
-        if cand.exists():
-            return cand
-    return None
+    available = [cand for cand in candidates if cand.exists()]
+    if not available:
+        return None
+    if rng is not None:
+        return rng.choice(available)
+    return available[0]
 
 
 def generate_random_plate_text(rng: random.Random | None = None) -> tuple[str, str]:
@@ -156,6 +162,7 @@ def generate_random_plate_text(rng: random.Random | None = None) -> tuple[str, s
     Patterns:
     - ~75%: 1 leading digit + 2 Thai consonants + space + 1 to 4 digits (e.g., "1กข 1234")
     - ~25%: 2 Thai consonants + space + 1 to 4 digits (e.g., "กข 1234")
+    - Includes realistic doubled consonant frequency (~15% e.g. "กก", "ขข", "ศศ")
 
     Returns:
         tuple of (compact_text, display_text) e.g. ("1กข1234", "1กข 1234")
@@ -165,9 +172,13 @@ def generate_random_plate_text(rng: random.Random | None = None) -> tuple[str, s
     has_leading_digit = r.random() < 0.75
     leading_digit = str(r.randint(1, 9)) if has_leading_digit else ""
 
-    # Choose 2 consonants from valid 42 consonants
-    c1 = r.choice(THAI_CONSONANTS)
-    c2 = r.choice(THAI_CONSONANTS)
+    # Choose 2 consonants from valid 42 consonants (15% chance of doubled consonants)
+    if r.random() < 0.15:
+        c1 = r.choice(THAI_CONSONANTS)
+        c2 = c1
+    else:
+        c1 = r.choice(THAI_CONSONANTS)
+        c2 = r.choice(THAI_CONSONANTS)
     letters = f"{c1}{c2}"
 
     # Number part: 1 to 4 digits (cannot start with 0 in official plates)
@@ -328,7 +339,7 @@ def render_synthetic_plate(
     )
 
     # 3. Load Fonts
-    resolved_font_path = find_thai_font_path(font_path)
+    resolved_font_path = find_thai_font_path(font_path, rng=r)
     if resolved_font_path is not None:
         try:
             # Top band font (approx height 42 px)

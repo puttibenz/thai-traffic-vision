@@ -89,3 +89,27 @@ stages:
     metrics:
       - docs/experiments/EXP-006-ocr-baseline-dev.json:
           cache: false
+
+  train_crnn:
+    cmd: uv run python scripts/train_crnn.py --stage1-epochs 20 --stage2-epochs 20 --batch-size 32
+    deps:
+      - scripts/train_crnn.py
+      - src/alpr/crnn.py
+      - src/alpr/ctc.py
+      - data/processed/synth_plates
+      - data/eval/plates.csv
+    outs:
+      - models/crnn_thai_v1.pt
+
+  eval_crnn:
+    cmd: uv run python scripts/eval_crnn.py --split dev --output-json docs/experiments/EXP-007-crnn-dev.json
+    deps:
+      - scripts/eval_crnn.py
+      - src/alpr/crnn.py
+      - src/alpr/ctc.py
+      - src/alpr/province.py
+      - data/eval/plates.csv
+      - models/crnn_thai_v1.pt
+    metrics:
+      - docs/experiments/EXP-007-crnn-dev.json:
+          cache: false

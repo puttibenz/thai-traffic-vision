@@ -1,0 +1,19 @@
+{
+  "split": "dev",
+  "num_samples": 29,
+  "device": "cuda",
+  "weights": "models\\crnn_thai_v1.pt",
+  "metrics": {
+    "plate_cer": 0.4896,
+    "plate_mean_cer": 0.4936,
+    "plate_exact_match": 0.0,
+    "province_accuracy": 0.8621,
+    "full_plate_exact_match": 0.0,
+    "latency_ms_per_plate": 47.38
+  },
+  "baseline_comparison": {
+    "baseline_easyocr_cer": 0.3021,
+    "cer_improvement": -0.1875,
+    "cer_beaten": false
+  }
+}
