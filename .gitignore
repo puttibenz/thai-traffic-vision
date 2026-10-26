@@ -62,3 +62,5 @@ build/
 data/eval/mot_eval/*
 !data/eval/mot_eval/.gitkeep
 
+data/eval/plate_crops/**
+!data/eval/plate_crops/**/.gitkeep
