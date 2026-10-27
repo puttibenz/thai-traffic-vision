@@ -340,9 +340,9 @@ class SortTracker:
 
 #### Week 8 — Plate Detection & 4-Point Keypoint Rectification
 **เป้าหมาย:** ตรวจจับป้ายทะเบียนจากภาพ Crop ของรถ และดัดป้ายที่เอียงให้กลับมาเป็นสี่เหลี่ยมผืนผ้าหน้าตรงอย่างแม่นยำ (แม้เป็นรถสีขาว/บรอนซ์)
-- [ ] เตรียม Dataset ป้ายทะเบียนไทยจาก Roboflow + ภาพ Crop รถจากฉาก `gate_alpr` ของเราเอง
-- [ ] เทรนโมเดล **`yolo11n-pose`** (1 คลาส `license_plate` + 4 Keypoints มุมป้าย: `top-left`, `top-right`, `bottom-right`, `bottom-left`) โดยรันบน **Vehicle Crop** เพื่อให้ป้ายมีขนาดสัมพัทธ์ใหญ่ขึ้น
-- [ ] `src/alpr/rectify.py`:
+- [x] เตรียม Dataset ป้ายทะเบียนไทยจาก Roboflow + ภาพ Crop รถจากฉาก `gate_alpr` ของเราเอง
+- [x] เทรนโมเดล **`yolo11n-pose`** (1 คลาส `license_plate` + 4 Keypoints มุมป้าย: `top-left`, `top-right`, `bottom-right`, `bottom-left`) โดยรันบน **Vehicle Crop** เพื่อให้ป้ายมีขนาดสัมพัทธ์ใหญ่ขึ้น
+- [x] `src/alpr/rectify.py`:
   - เรียงลำดับจุดมุมทั้ง 4 (`order_points`) แล้วใช้ `cv2.warpPerspective` ดัดป้ายให้เป็นขนาดมาตรฐาน (เช่น $240 \times 110$ px)
   - มี **Fallback mechanism:** หากความเชื่อมั่นของ Keypoints ต่ำกว่าเกณฑ์ ให้ลองหา Contour สี่เหลี่ยม (`approxPolyDP`) หรือใช้ Bounding Box ตรงๆ แทน
   - **หั่นภาพป้ายออกเป็น 2 แถบ (Horizontal Split):** แถบบน (0%–65% ของความสูง → ขนาดเช่น $160 \times 48$ px) สำหรับ **เลขทะเบียน** และแถบล่าง (62%–100% ของความสูง) สำหรับ **ชื่อจังหวัด**
@@ -352,22 +352,22 @@ class SortTracker:
 
 #### Week 9 — ข้อมูล OCR ไทย, Synthetic Generator & Baseline OCR
 **เป้าหมาย:** มีชุดข้อมูลสำหรับเทรนและวัดผลป้ายทะเบียนไทยครบทั้ง 2 บรรทัด พร้อมตัวเลข Baseline จากโมเดลสำเร็จรูป
-- [ ] บันทึก **DEC-005:** สรุปชุดตัวอักษรบรรทัดบน (`0–9`, พยัญชนะไทย `ก–ฮ` ที่ใช้จริงบนป้ายทะเบียน) และสถาปัตยกรรมการอ่าน 2 บรรทัดแยกกัน
-- [ ] เขียน `src/alpr/synth.py`: สร้างภาพป้ายทะเบียนไทยสังเคราะห์ (Synthetic Data) ด้วยฟอนต์ป้ายทะเบียนไทย พร้อมสุ่มทำ Augmentation (Perspective jitter, Motion blur, Gaussian noise, เงาพาด, ปรับความสว่าง)
-- [ ] สร้างชุดวัดผลจริง `data/eval/plates.csv` จำนวน 300+ crops จากฉาก `gate_alpr` (ใช้ EasyOCR ช่วยอ่านร่างก่อนแล้วตรวจแก้ด้วยมือ 100% — **ห้าม commit ภาพจริงขึ้น Git**)
-- [ ] เขียน `src/evaluation/ocr_eval.py`: คำนวณ Character Error Rate (CER ด้วย Edit Distance / Levenshtein) และ Exact Match Rate
-- [ ] บันทึก **EXP-005:** วัดผล Baseline ด้วย **EasyOCR (ภาษาไทย)** และ **PaddleOCR** บน `plates.csv (dev)`
+- [x] บันทึก **DEC-005:** สรุปชุดตัวอักษรบรรทัดบน (`0–9`, พยัญชนะไทย `ก–ฮ` ที่ใช้จริงบนป้ายทะเบียน) และสถาปัตยกรรมการอ่าน 2 บรรทัดแยกกัน
+- [x] เขียน `src/alpr/synth.py`: สร้างภาพป้ายทะเบียนไทยสังเคราะห์ (Synthetic Data) ด้วยฟอนต์ป้ายทะเบียนไทย พร้อมสุ่มทำ Augmentation (Perspective jitter, Motion blur, Gaussian noise, เงาพาด, ปรับความสว่าง)
+- [x] สร้างชุดวัดผลจริง `data/eval/plates.csv` จำนวน 300+ crops จากฉาก `gate_alpr` (ใช้ EasyOCR ช่วยอ่านร่างก่อนแล้วตรวจแก้ด้วยมือ 100% — **ห้าม commit ภาพจริงขึ้น Git**)
+- [x] เขียน `src/evaluation/ocr_eval.py`: คำนวณ Character Error Rate (CER ด้วย Edit Distance / Levenshtein) และ Exact Match Rate
+- [x] บันทึก **EXP-005:** วัดผล Baseline ด้วย **EasyOCR (ภาษาไทย)** และ **PaddleOCR** บน `plates.csv (dev)`
 
 **Exit Criteria:** ได้ตัวเลข Baseline CER และ Exact Match ใน `EXP-005`, ชุดข้อมูล Synthetic + Real ถูกจัดการผ่าน DVC เรียบร้อย
 
 #### Week 10 — เขียนโมเดล CRNN + CTC Loss/Decoder ด้วยตัวเอง
 **เป้าหมาย:** เข้าใจสถาปัตยกรรม Sequence Recognition แบบไม่ต้องพึ่งการตัดทีละตัวอักษร (Segmentation-free OCR)
-- [ ] `src/alpr/crnn.py`: เขียนโมเดล **CRNN** ด้วย PyTorch:
+- [x] `src/alpr/crnn.py`: เขียนโมเดล **CRNN** ด้วย PyTorch:
   - **CNN Backbone:** แปลงภาพแถบบนของป้าย $(B, 1, H, W)$ ให้ความสูงยุบเหลือ $1$ กลายเป็นลำดับคอลัมน์เชิงพื้นที่ $(B, C, 1, T)$
   - **Map-to-Sequence & BiLSTM:** แปลงเป็น $(T, B, C)$ ส่งเข้า Bidirectional LSTM 2 ชั้น แล้วตามด้วย Linear layer สู่จำนวนคลาส `len(charset) + 1 (blank)`
-- [ ] `src/alpr/ctc.py`: เขียน `ctc_greedy_decode` (ยุบตัวอักษรซ้ำที่ติดกันก่อน แล้วค่อยลบ `blank` token ออก) และลองเขียน Prefix Beam Search แบบง่าย (เป็นทางเลือก)
-- [ ] **Curriculum Training:** เทรน CRNN ด้วย `torch.nn.CTCLoss` บนข้อมูลสังเคราะห์ (`synth.py`) ก่อน แล้วจึง Fine-tune ด้วยข้อมูลป้ายจริงในชุด Train
-- [ ] `src/alpr/province.py`: สร้างโมดูลอ่านบรรทัดจังหวัด (เลือกได้ระหว่างการเทรน Lightweight 77-Class CNN Classifier บนภาพแถบล่าง หรือใช้ Baseline OCR ร่วมกับ Levenshtein Distance จับคู่กับรายชื่อ 77 จังหวัดไทยที่มีการถ่วงน้ำหนักตามความถี่)
+- [x] `src/alpr/ctc.py`: เขียน `ctc_greedy_decode` (ยุบตัวอักษรซ้ำที่ติดกันก่อน แล้วค่อยลบ `blank` token ออก) และลองเขียน Prefix Beam Search แบบง่าย (เป็นทางเลือก)
+- [x] **Curriculum Training:** เทรน CRNN ด้วย `torch.nn.CTCLoss` บนข้อมูลสังเคราะห์ (`synth.py`) ก่อน แล้วจึง Fine-tune ด้วยข้อมูลป้ายจริงในชุด Train
+- [x] `src/alpr/province.py`: สร้างโมดูลอ่านบรรทัดจังหวัด (เลือกได้ระหว่างการเทรน Lightweight 77-Class CNN Classifier บนภาพแถบล่าง หรือใช้ Baseline OCR ร่วมกับ Levenshtein Distance จับคู่กับรายชื่อ 77 จังหวัดไทยที่มีการถ่วงน้ำหนักตามความถี่)
 
 ```python
 class CRNN(nn.Module):
@@ -380,9 +380,9 @@ def match_thai_province(raw_text_or_logits: str | np.ndarray) -> tuple[str, floa
 
 #### Week 11 — Track-level Voting & Thai Plate Format Validator
 **เป้าหมาย:** ผสานผลลัพธ์จากหลายเฟรมของรถคันเดียวกัน เพื่อเปลี่ยนการอ่านที่ผิดพลาดในบางเฟรมให้กลายเป็นผลลัพธ์ระดับ Track ที่แม่นยำสูง
-- [ ] `src/alpr/plate_format.py`: เขียน Regex ตรวจสอบรูปแบบป้ายทะเบียนรถยนต์ไทย (เช่น `[1-9]?[ก-ฮ]{2}\s?[1-9][0-9]{0,3}`) พร้อมกติกาแก้ตัวอักษรที่หน้าตาคล้ายกันตามบริบทตำแหน่ง (เช่น ตำแหน่งตัวอักษรนำหน้าถ้าอ่านได้เลข `0` หรือ `8` ที่คล้ายพยัญชนะ หรือตำแหน่งตัวเลขท้าย 4 ตัวถ้าอ่านได้พยัญชนะไทย ให้ปรับแก้หรือลดคะแนน)
-- [ ] `src/alpr/vote.py`: รวมผลการอ่านป้ายจากหลายเฟรมของ `track_id` เดียวกัน โดยถ่วงน้ำหนักด้วย $\text{weight}_t = \text{ocr\_conf}_t \times \text{sharpness\_score}_t \times \text{format\_valid\_bonus}_t$ ทั้งในส่วนเลขทะเบียนและจังหวัด
-- [ ] บันทึก **EXP-006:** เปรียบเทียบผลลัพธ์แบบ **Single-Frame (Best Sharpness Frame)** vs **Track-level Weighted Voting** ของทั้ง EasyOCR, PaddleOCR และ CRNN บนคลิป `gate_alpr`
+- [x] `src/alpr/plate_format.py`: เขียน Regex ตรวจสอบรูปแบบป้ายทะเบียนรถยนต์ไทย (เช่น `[1-9]?[ก-ฮ]{2}\s?[1-9][0-9]{0,3}`) พร้อมกติกาแก้ตัวอักษรที่หน้าตาคล้ายกันตามบริบทตำแหน่ง (เช่น ตำแหน่งตัวอักษรนำหน้าถ้าอ่านได้เลข `0` หรือ `8` ที่คล้ายพยัญชนะ หรือตำแหน่งตัวเลขท้าย 4 ตัวถ้าอ่านได้พยัญชนะไทย ให้ปรับแก้หรือลดคะแนน)
+- [x] `src/alpr/vote.py`: รวมผลการอ่านป้ายจากหลายเฟรมของ `track_id` เดียวกัน โดยถ่วงน้ำหนักด้วย $\text{weight}_t = \text{ocr\_conf}_t \times \text{sharpness\_score}_t \times \text{format\_valid\_bonus}_t$ ทั้งในส่วนเลขทะเบียนและจังหวัด
+- [x] บันทึก **EXP-006:** เปรียบเทียบผลลัพธ์แบบ **Single-Frame (Best Sharpness Frame)** vs **Track-level Weighted Voting** ของทั้ง EasyOCR, PaddleOCR และ CRNN บนคลิป `gate_alpr`
 
 **Exit Criteria:** ALPR Exact Match (ระดับ Track) ≥ 0.80 บน `dev`, วัดผลปิดเฟสบน `test` set, ติด tag `v0.3-alpr`
 
