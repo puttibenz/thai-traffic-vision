@@ -113,3 +113,18 @@ stages:
     metrics:
       - docs/experiments/EXP-007-crnn-dev.json:
           cache: false
+
+  eval_alpr_voting:
+    cmd: uv run python scripts/eval_alpr_voting.py --split dev --output-json docs/experiments/EXP-008-voting-dev.json
+    deps:
+      - scripts/eval_alpr_voting.py
+      - src/alpr/crnn.py
+      - src/alpr/ctc.py
+      - src/alpr/province.py
+      - src/alpr/plate_format.py
+      - src/alpr/vote.py
+      - data/eval/plates.csv
+      - models/crnn_thai_v1.pt
+    metrics:
+      - docs/experiments/EXP-008-voting-dev.json:
+          cache: false
