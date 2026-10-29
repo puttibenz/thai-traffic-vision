@@ -184,6 +184,7 @@ class PipelineEngine:
         self.det_conf_thr = float(det_cfg.get("conf_thr", 0.15))
         self.det_nms_iou = float(det_cfg.get("nms_iou_thr", 0.65))
         self.det_model: Any | None = None
+        self._det_is_onnx: bool = False
 
         if self.detector_fn is None:
             target_det_p = Path(self.det_model_path)
@@ -209,6 +210,7 @@ class PipelineEngine:
                     target_det_p = onnx_det_p if onnx_det_p.exists() else target_det_p
 
             if target_det_p.exists():
+                self._det_is_onnx = str(target_det_p).endswith(".onnx")
                 try:
                     self.det_model = YOLO(str(target_det_p), task="detect")
                 except Exception as e:
@@ -310,7 +312,7 @@ class PipelineEngine:
                             m = CRNN(num_classes=num_classes, in_channels=1, hidden_size=256).to(
                                 dev
                             )
-                            state = torch.load(str(crnn_p), map_location=dev)
+                            state = torch.load(str(crnn_p), map_location=dev, weights_only=True)
                             m.load_state_dict(state)
                             if self._use_half:
                                 m = m.half()
@@ -375,14 +377,16 @@ class PipelineEngine:
             return np.zeros((0, 6), dtype=np.float32)
 
         try:
-            results = self.det_model.predict(
-                frame_bgr,
-                imgsz=self.det_imgsz,
-                conf=self.det_conf_thr,
-                device=self.det_device,
-                half=self._use_half,
-                verbose=False,
-            )
+            predict_kwargs: dict[str, Any] = {
+                "imgsz": self.det_imgsz,
+                "conf": self.det_conf_thr,
+                "device": self.det_device,
+                "verbose": False,
+            }
+            if self._use_half and not self._det_is_onnx:
+                predict_kwargs["half"] = True
+
+            results = self.det_model.predict(frame_bgr, **predict_kwargs)
             if not results or len(results[0].boxes) == 0:
                 return np.zeros((0, 6), dtype=np.float32)
 

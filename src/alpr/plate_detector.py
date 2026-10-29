@@ -71,13 +71,16 @@ class PlatePoseDetector:
         c_thr = conf_thr if conf_thr is not None else self.conf_thr
         use_half = bool(self.half and ("cuda" in str(self.device) or isinstance(self.device, int)))
 
-        results = self.model.predict(
-            source=vehicle_crop,
-            conf=c_thr,
-            device=self.device,
-            half=use_half,
-            verbose=False,
-        )
+        predict_kwargs: dict[str, object] = {
+            "source": vehicle_crop,
+            "conf": c_thr,
+            "device": self.device,
+            "verbose": False,
+        }
+        if use_half and not str(self.model_path).endswith(".onnx"):
+            predict_kwargs["half"] = True
+
+        results = self.model.predict(**predict_kwargs)
 
         detections: list[PlateDetection] = []
         if not results or not results[0].boxes:

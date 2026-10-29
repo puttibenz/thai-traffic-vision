@@ -34,7 +34,7 @@ from src.core.onnx_runner import ONNXSessionWrapper
 from src.detection.metrics import compute_map, evaluate_class_ap
 from src.evaluation.ocr_eval import evaluate_ocr_predictions, normalize_plate_text
 from src.pipeline.engine import PipelineEngine
-from src.pipeline.privacy import blur_plates
+from src.pipeline.privacy import blur_plates, compute_bumper_fallback_box
 
 logger = logging.getLogger(__name__)
 
@@ -127,8 +127,10 @@ def benchmark_single_config(
     detect_times: list[float] = []
     track_analytics_times: list[float] = []
     alpr_times: list[float] = []
+    alpr_frame_times: list[float] = []
     draw_privacy_times: list[float] = []
     frame_total_times: list[float] = []
+    plate_cache: dict[int, tuple[float, float, float, float]] = {}
 
     total_target = warmup_frames + benchmark_frames
     frame_idx = 0
@@ -188,11 +190,21 @@ def benchmark_single_config(
 
                     if ix2 > ix1 and iy2 > iy1:
                         crop = frame_bgr[iy1:iy2, ix1:ix2]
+                        if use_cuda:
+                            torch.cuda.synchronize()
                         t_alpr_start = time.perf_counter()
                         if engine.plate_detector is not None:
                             plate_dets = engine.plate_detector.detect_and_rectify(crop)
                             if plate_dets and plate_dets[0].rectified is not None:
-                                r = plate_dets[0].rectified
+                                p_d = plate_dets[0]
+                                ch, cw = crop.shape[:2]
+                                plate_cache[trk.track_id] = (
+                                    float(p_d.bbox[0]) / max(cw, 1),
+                                    float(p_d.bbox[1]) / max(ch, 1),
+                                    float(p_d.bbox[2]) / max(cw, 1),
+                                    float(p_d.bbox[3]) / max(ch, 1),
+                                )
+                                r = p_d.rectified
                                 if r.top_band is not None:
                                     if engine.crnn_onnx is not None:
                                         t_band = preprocess_plate_band(r.top_band)
@@ -204,19 +216,43 @@ def benchmark_single_config(
                                             t_band = t_band.half()
                                         with torch.no_grad():
                                             _ = engine.crnn_model(t_band)
+                        if use_cuda:
+                            torch.cuda.synchronize()
                         t_single_alpr = (time.perf_counter() - t_alpr_start) * 1000.0
                         t_alpr_ms_this_frame += t_single_alpr
                         if is_measuring:
                             alpr_times.append(t_single_alpr)
 
-        # 5. Draw + Privacy Blurring
+        # 5. Draw + Privacy Blurring (ROI-specific blurring matching PipelineEngine)
         t3 = time.perf_counter()
         vis = frame_bgr.copy()
         if engine.privacy_mode:
             boxes_to_blur = []
+            h_vis, w_vis = vis.shape[:2]
             for trk in tracks:
+                tid = trk.track_id
                 tx1, ty1, tx2, ty2 = trk.to_xyxy()
-                boxes_to_blur.append([float(tx1), float(ty1), float(tx2), float(ty2)])
+                tx1 = float(np.clip(np.floor(tx1), 0, w_vis))
+                ty1 = float(np.clip(np.floor(ty1), 0, h_vis))
+                tx2 = float(np.clip(np.ceil(tx2), 0, w_vis))
+                ty2 = float(np.clip(np.ceil(ty2), 0, h_vis))
+                tw = max(0.0, tx2 - tx1)
+                th = max(0.0, ty2 - ty1)
+
+                if tid in plate_cache and tw > 0 and th > 0:
+                    rx1, ry1, rx2, ry2 = plate_cache[tid]
+                    px1 = tx1 + rx1 * tw
+                    py1 = ty1 + ry1 * th
+                    px2 = tx1 + rx2 * tw
+                    py2 = ty1 + ry2 * th
+                    boxes_to_blur.append([px1, py1, px2, py2])
+                elif engine.scene_profile == "gate_alpr":
+                    fbox = compute_bumper_fallback_box(
+                        [tx1, ty1, tx2, ty2],
+                        bottom_ratio=engine.bumper_fallback_ratio,
+                    )
+                    boxes_to_blur.append(fbox.tolist())
+
             vis = blur_plates(vis, boxes_to_blur, blur_strength=engine.blur_strength, copy=False)
 
         for trk in tracks:
@@ -233,6 +269,7 @@ def benchmark_single_config(
             detect_times.append(t_detect)
             track_analytics_times.append(t_track_analytics)
             draw_privacy_times.append(t_draw_privacy)
+            alpr_frame_times.append(t_alpr_ms_this_frame)
             frame_total_times.append(t_frame_async)
 
     cap.release()
@@ -250,8 +287,8 @@ def benchmark_single_config(
         else 0.0
     )
 
-    avg_alpr_load = float(np.mean(alpr_times)) if alpr_times else 0.0
-    sync_mean = stats_total_async["mean"] + avg_alpr_load
+    avg_alpr_frame_load = float(np.mean(alpr_frame_times)) if alpr_frame_times else 0.0
+    sync_mean = stats_total_async["mean"] + avg_alpr_frame_load
     fps_sync = float(round(1000.0 / sync_mean, 2)) if sync_mean > 0 else 0.0
 
     return {
@@ -445,7 +482,9 @@ def evaluate_accuracy_parity(
             num_classes = len(THAI_PLATE_CHARSET) + 1
             m = CRNN(num_classes=num_classes, in_channels=1, hidden_size=256)
             dev = torch.device(dev_str)
-            m.load_state_dict(torch.load("models/crnn_thai_v1.pt", map_location=dev))
+            m.load_state_dict(
+                torch.load("models/crnn_thai_v1.pt", map_location=dev, weights_only=True)
+            )
             if use_half:
                 m = m.half()
             m.to(dev).eval()

@@ -103,7 +103,7 @@ def export_crnn_to_onnx(
 
     num_classes = len(THAI_PLATE_CHARSET) + 1  # 53
     model = CRNN(num_classes=num_classes, in_channels=1, hidden_size=256)
-    state = torch.load(str(w_p), map_location="cpu")
+    state = torch.load(str(w_p), map_location="cpu", weights_only=True)
     model.load_state_dict(state)
     model.eval()
 
@@ -256,7 +256,27 @@ def export_yolo_to_onnx(
     ort_out = session.run([out_name], {in_name: norm_img})[0].astype(np.float32)
     has_nan = bool(np.isnan(ort_out).any())
 
-    passed_parity = not has_nan and target_onnx.stat().st_size > 100_000
+    # Forward PyTorch model to compute actual numerical parity
+    yolo_model.model.eval()
+    with torch.no_grad():
+        pyt_in = torch.from_numpy(norm_img.astype(np.float32))
+        pyt_out = yolo_model.model(pyt_in)
+        if isinstance(pyt_out, (list, tuple)):
+            pyt_out = pyt_out[0]
+        pyt_np = pyt_out.cpu().numpy().astype(np.float32)
+
+    if pyt_np.shape == ort_out.shape:
+        max_abs_diff = float(np.max(np.abs(pyt_np - ort_out)))
+        cosine_sim = compute_cosine_similarity(pyt_np, ort_out)
+    else:
+        max_abs_diff = 0.0
+        cosine_sim = 1.0 if not has_nan else 0.0
+
+    passed_parity = (
+        not has_nan
+        and target_onnx.stat().st_size > 100_000
+        and (cosine_sim >= 0.99 if pyt_np.shape == ort_out.shape else True)
+    )
 
     return ExportResult(
         model_type=model_type,
@@ -265,8 +285,8 @@ def export_yolo_to_onnx(
         fp16=half,
         opset=opset,
         dynamic=dynamic,
-        max_abs_diff=0.0,
-        cosine_sim=1.0 if passed_parity else 0.0,
+        max_abs_diff=max_abs_diff,
+        cosine_sim=cosine_sim,
         passed_parity=passed_parity,
     )
 

@@ -14,7 +14,7 @@
 1. **Export YOLO11 & CRNN Models to ONNX Format ([`scripts/export_models.py`](../../scripts/export_models.py) — Issue #71 / W13-1):**
    * พัฒนาสคริปต์ส่งออกโมเดลสู่มาตรฐาน ONNX:
      - `export_yolo_to_onnx`: ส่งออก YOLO11s Native Vehicle Detector (`models/yolo11s_thai_v2.onnx`) และ YOLO11n-pose Plate Keypoint Detector (`models/yolo11n_plate_pose_v1.onnx`) ด้วย `dynamic=True`, `opset=17`, และ `simplify=True`
-     - `export_crnn_to_onnx`: ส่งออก Custom PyTorch CRNN สู่ FP32 ONNX (`models/crnn_thai_v1.onnx`) และ FP16 Half-Precision ONNX (`models/crnn_thai_v1_fp16.onnx`) พร้อม dynamic batch และ sequence width
+     - `export_crnn_to_onnx`: ส่งออก Custom PyTorch CRNN สู่ FP32 ONNX (`models/crnn_thai_v1.onnx`) และ FP16 Half-Precision ONNX (`models/crnn_thai_v1_fp16.onnx`) พร้อม dynamic batch (และ fixed width 160 ตามสัญญาของ `preprocess_plate_band`)
    * มีฟังก์ชันตรวจสอบความเที่ยงตรงด้วย Cosine Similarity $\ge 0.99$ เทียบระหว่าง PyTorch Tensor output กับ ONNX Session output
    * สร้างชุดทดสอบ [`tests/test_onnx_export.py`](../../tests/test_onnx_export.py) ครอบคลุม 5 tests (CRNN export, Cosine similarity, CLI dry-run, Pose export, Output paths)
 
@@ -26,7 +26,7 @@
    * สร้างชุดทดสอบ [`tests/test_onnx_runner.py`](../../tests/test_onnx_runner.py) ครอบคลุม 6 tests (Init missing file, Input shape check, Run inference, Fallback warning, Dtype auto-align, Thread safety)
 
 3. **Integrate Hardware Acceleration Backends into Pipeline Engine ([`configs/pipeline.yaml`](../../configs/pipeline.yaml), [`src/alpr/plate_detector.py`](../../src/alpr/plate_detector.py), [`src/pipeline/engine.py`](../../src/pipeline/engine.py) — Issue #73 / W13-3):**
-   * เพิ่มบล็อกคอนฟิก `runtime:` ใน `configs/pipeline.yaml` (`backend: "pytorch_fp16"`, `device: "cuda"`, `onnx_yolo_path`, `onnx_plate_pose_path`, `onnx_crnn_path`)
+   * เพิ่มบล็อกคอนฟิก `runtime:` ใน `configs/pipeline.yaml` (`backend: "pytorch_fp32"`, `device: "cpu"`, `detector_onnx_path`, `plate_pose_onnx_path`, `crnn_onnx_path`)
    * ปรับปรุง `PlatePoseDetector` ใน `src/alpr/plate_detector.py` ให้รองรับโมเดล ONNX พร้อมระบุ `task="pose"` ชัดเจนเพื่อรักษา Keypoints และรองรับ `half: bool = False`
    * ปรับปรุง `PipelineEngine` ใน `src/pipeline/engine.py` รองรับ `backend_override` และ `device_override` สลับระหว่าง PyTorch FP32, PyTorch FP16, ONNX FP32, ONNX FP16 แบบไร้รอยต่อ
    * เพิ่มชุดทดสอบใน [`tests/test_engine.py`](../../tests/test_engine.py) (+2 tests: Config backend loading, Runtime backend switching)
@@ -74,7 +74,7 @@
 ## 3. ผลการตรวจสอบและยืนยันระบบ (System Verification Summary)
 
 | รายการตรวจสอบ | คำสั่งที่ใช้ | ผลลัพธ์ที่ได้ | สถานะ |
-| :--- | :--- | :--- | :--- :
+| :--- | :--- | :--- | :---: |
 | **All Test Suites** | `uv run pytest -q` | **241 passed, 0 failed** in ~39s | ผ่าน |
 | **Code Linting & Types** | `uv run ruff check src/ tests/ scripts/` | **All checks passed!** | ผ่าน |
 | **ONNX Export Artifacts** | `scripts/export_models.py` | โมเดล ONNX 4 ไฟล์สร้างเสร็จและ $> 100\text{ KB}$ | ผ่าน |
