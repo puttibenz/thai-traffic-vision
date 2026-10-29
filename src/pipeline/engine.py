@@ -1,4 +1,4 @@
-"""Real-time pipeline engine orchestrating perception, tracking, and ALPR (Issue #67 / W12-4)."""
+"""Real-time pipeline engine orchestrating perception, tracking, and ALPR (Issue #67 & #73)."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import torch
 import yaml
 from sqlalchemy.engine import Engine
 from sqlmodel import Session
+from ultralytics import YOLO
 
 from src.alpr.crnn import CRNN, preprocess_plate_band
 from src.alpr.ctc import ctc_greedy_decode_with_conf
@@ -27,6 +28,7 @@ from src.analytics.line_counter import TARGET_CLASSES, LineCounter
 from src.analytics.speed import SpeedEstimator
 from src.analytics.zones import ZoneMonitor
 from src.core.geometry import batched_nms
+from src.core.onnx_runner import ONNXSessionWrapper
 from src.core.video import FrameReader
 from src.pipeline.events import (
     CrossingEventPayload,
@@ -39,6 +41,8 @@ from src.serving.db import update_job_status
 from src.tracking.bytetrack import ByteTracker
 
 logger = logging.getLogger(__name__)
+
+VALID_BACKENDS = ("pytorch_fp32", "pytorch_fp16", "onnx_fp32", "onnx_fp16", "tensorrt")
 
 
 class PipelineEngine:
@@ -60,6 +64,8 @@ class PipelineEngine:
             ]
             | None
         ) = None,
+        backend_override: str | None = None,
+        device_override: str | None = None,
     ) -> None:
         """Initialize PipelineEngine.
 
@@ -72,6 +78,8 @@ class PipelineEngine:
             privacy_mode: If True, blurs license plates on generated stream frames.
             detector_fn: Optional callable for detection override (used in unit/mock tests).
             alpr_fn: Optional callable for ALPR override (used in unit/mock tests).
+            backend_override: Optional override for runtime ("pytorch_fp32", "onnx_fp16", etc.).
+            device_override: Optional override for execution device ("cuda" or "cpu").
         """
         self.job_id = str(job_id)
         self.source_url = str(source_url) if isinstance(source_url, Path) else source_url
@@ -87,7 +95,31 @@ class PipelineEngine:
         with open(cfg_p, encoding="utf-8") as f:
             self.cfg: dict[str, Any] = yaml.safe_load(f) or {}
 
-        # 2. Load scene config
+        # 2. Runtime backend and hardware acceleration setup
+        rt_cfg = self.cfg.get("runtime", {})
+        raw_backend = backend_override or rt_cfg.get("backend", "pytorch_fp32")
+        if raw_backend not in VALID_BACKENDS:
+            raise ValueError(
+                f"Unsupported backend '{raw_backend}'. Must be one of {VALID_BACKENDS}"
+            )
+        self._backend = raw_backend
+
+        det_cfg = self.cfg.get("detector", {})
+        req_device = str(device_override or rt_cfg.get("device") or det_cfg.get("device", "cpu"))
+        if "cuda" in req_device and not torch.cuda.is_available():
+            logger.warning(
+                "CUDA requested (%s) but not available, falling back to 'cpu'", req_device
+            )
+            self.det_device = "cpu"
+        else:
+            self.det_device = req_device
+
+        self._use_half = bool(
+            self._backend in ("pytorch_fp16", "onnx_fp16", "tensorrt")
+            and "cuda" in self.det_device
+        )
+
+        # 3. Load scene config
         scene_p = Path(scene_config_path)
         if not scene_p.exists():
             raise FileNotFoundError(f"Scene config not found: {scene_config_path}")
@@ -97,7 +129,7 @@ class PipelineEngine:
         self.scene_profile: str = self.scene_data.get("scene_profile", "overview_cctv")
         self.fps: float = float(self.scene_data.get("fps", 30.0))
 
-        # 3. Initialize components
+        # 4. Initialize components
         trk_cfg = self.cfg.get("tracker", {})
         self.tracker = ByteTracker(
             high_thresh=float(trk_cfg.get("high_thresh", 0.30)),
@@ -146,25 +178,43 @@ class PipelineEngine:
         self.blur_strength = int(priv_cfg.get("blur_strength", 31))
         self.bumper_fallback_ratio = float(priv_cfg.get("bumper_fallback_ratio", 0.35))
 
-        # Detector Configuration & Model
-        det_cfg = self.cfg.get("detector", {})
+        # Detector Configuration & Model Loading
         self.det_model_path = str(det_cfg.get("model_path", "models/yolo11s_thai_v2.pt"))
         self.det_imgsz = int(det_cfg.get("imgsz", 640))
         self.det_conf_thr = float(det_cfg.get("conf_thr", 0.15))
         self.det_nms_iou = float(det_cfg.get("nms_iou_thr", 0.65))
-        self.det_device = str(det_cfg.get("device", "cpu"))
         self.det_model: Any | None = None
-        if self.detector_fn is None:
-            det_p = Path(self.det_model_path)
-            if det_p.exists():
-                try:
-                    from ultralytics import YOLO
 
-                    self.det_model = YOLO(str(det_p))
+        if self.detector_fn is None:
+            target_det_p = Path(self.det_model_path)
+            if self._backend in ("onnx_fp32", "onnx_fp16"):
+                onnx_det_p = Path(rt_cfg.get("detector_onnx_path", "models/yolo11s_thai_v2.onnx"))
+                if onnx_det_p.exists():
+                    target_det_p = onnx_det_p
+                else:
+                    logger.warning(
+                        "Detector ONNX not found at %s, falling back to %s",
+                        onnx_det_p,
+                        target_det_p,
+                    )
+            elif self._backend == "tensorrt":
+                trt_det_p = Path(rt_cfg.get("detector_trt_path", "models/yolo11s_thai_v2.engine"))
+                if trt_det_p.exists():
+                    target_det_p = trt_det_p
+                else:
+                    det_onnx_name = rt_cfg.get(
+                        "detector_onnx_path", "models/yolo11s_thai_v2.onnx"
+                    )
+                    onnx_det_p = Path(det_onnx_name)
+                    target_det_p = onnx_det_p if onnx_det_p.exists() else target_det_p
+
+            if target_det_p.exists():
+                try:
+                    self.det_model = YOLO(str(target_det_p), task="detect")
                 except Exception as e:
-                    logger.warning("Failed to load detector model from %s: %s", det_p, e)
+                    logger.warning("Failed to load detector model from %s: %s", target_det_p, e)
             else:
-                logger.warning("Detector model weights not found at %s", det_p)
+                logger.warning("Detector model weights not found at %s", target_det_p)
 
         # ALPR Worker Queue and State
         alpr_cfg = self.cfg.get("alpr", {})
@@ -186,45 +236,90 @@ class PipelineEngine:
         self._plate_boxes_cache: dict[int, tuple[float, float, float, float]] = {}
         self._emitted_plates: dict[int, tuple[str, str, float]] = {}
 
-        # ALPR Detector & Recognizer initialization if no mock function provided
+        # ALPR Detector & Recognizer initialization
         self.plate_detector: PlatePoseDetector | None = None
         self.crnn_model: Any | None = None
+        self.crnn_onnx: ONNXSessionWrapper | None = None
         self._crnn_device: Any = None
         self.easyocr_reader: Any | None = None
+
         if self.alpr_fn is None and self.alpr_enabled:
-            plate_model_p = Path(alpr_cfg.get("plate_model_path", ""))
-            if plate_model_p.exists():
+            # 1. Plate Pose Detector loading
+            target_plate_p = Path(alpr_cfg.get("plate_model_path", ""))
+            if self._backend in ("onnx_fp32", "onnx_fp16", "tensorrt"):
+                onnx_plate_p = Path(
+                    rt_cfg.get("plate_pose_onnx_path", "models/yolo11n_plate_pose_v1.onnx")
+                )
+                if onnx_plate_p.exists():
+                    target_plate_p = onnx_plate_p
+                else:
+                    logger.warning(
+                        "Plate Pose ONNX not found at %s, falling back to %s",
+                        onnx_plate_p,
+                        target_plate_p,
+                    )
+
+            if target_plate_p.exists():
                 try:
                     self.plate_detector = PlatePoseDetector(
-                        model_path=plate_model_p,
+                        model_path=target_plate_p,
                         device=self.det_device,
+                        half=self._use_half,
                     )
                 except Exception as e:
                     logger.warning("Failed to load PlatePoseDetector: %s", e)
                     self.plate_detector = None
             else:
-                logger.warning("Plate detector weights not found at %s", plate_model_p)
+                logger.warning("Plate detector weights not found at %s", target_plate_p)
 
+            # 2. CRNN or EasyOCR loading
             if self.ocr_backend == "crnn":
-                crnn_p = Path(alpr_cfg.get("crnn_model_path", ""))
-                if crnn_p.exists():
-                    try:
-                        dev = torch.device(
-                            self.det_device
-                            if torch.cuda.is_available() and "cuda" in self.det_device
-                            else "cpu"
-                        )
-                        self._crnn_device = dev
-                        num_classes = len(THAI_PLATE_CHARSET) + 1
-                        m = CRNN(num_classes=num_classes, in_channels=1, hidden_size=256).to(dev)
-                        state = torch.load(str(crnn_p), map_location=dev)
-                        m.load_state_dict(state)
-                        m.eval()
-                        self.crnn_model = m
-                    except Exception as e:
-                        logger.warning("Failed to load CRNN model: %s", e)
-                else:
-                    logger.warning("CRNN weights not found at %s", crnn_p)
+                if self._backend in ("onnx_fp32", "onnx_fp16", "tensorrt"):
+                    crnn_onnx_p = Path(
+                        rt_cfg.get("crnn_onnx_path", "models/crnn_thai_v1.onnx")
+                    )
+                    if self._use_half:
+                        fp16_crnn = crnn_onnx_p.with_name(f"{crnn_onnx_p.stem}_fp16.onnx")
+                        if fp16_crnn.exists():
+                            crnn_onnx_p = fp16_crnn
+
+                    if crnn_onnx_p.exists():
+                        try:
+                            self.crnn_onnx = ONNXSessionWrapper(
+                                crnn_onnx_p,
+                                device=self.det_device,
+                                fp16=self._use_half,
+                            )
+                        except Exception as e:
+                            logger.warning("Failed to load ONNXSessionWrapper for CRNN: %s", e)
+                    else:
+                        logger.warning("CRNN ONNX not found at %s", crnn_onnx_p)
+
+                # If ONNX CRNN was not loaded (or backend is PyTorch), load PyTorch CRNN
+                if self.crnn_onnx is None:
+                    crnn_p = Path(alpr_cfg.get("crnn_model_path", ""))
+                    if crnn_p.exists():
+                        try:
+                            dev = torch.device(
+                                self.det_device
+                                if torch.cuda.is_available() and "cuda" in self.det_device
+                                else "cpu"
+                            )
+                            self._crnn_device = dev
+                            num_classes = len(THAI_PLATE_CHARSET) + 1
+                            m = CRNN(num_classes=num_classes, in_channels=1, hidden_size=256).to(
+                                dev
+                            )
+                            state = torch.load(str(crnn_p), map_location=dev)
+                            m.load_state_dict(state)
+                            if self._use_half:
+                                m = m.half()
+                            m.eval()
+                            self.crnn_model = m
+                        except Exception as e:
+                            logger.warning("Failed to load CRNN model: %s", e)
+                    else:
+                        logger.warning("CRNN weights not found at %s", crnn_p)
             elif self.ocr_backend == "easyocr":
                 try:
                     import easyocr
@@ -254,6 +349,16 @@ class PipelineEngine:
         """Total number of video frames ingested and processed."""
         return self._processed_frames
 
+    @property
+    def backend(self) -> str:
+        """Active runtime inference backend name."""
+        return self._backend
+
+    @property
+    def device(self) -> str:
+        """Active execution device ('cuda' or 'cpu')."""
+        return self.det_device
+
     def get_latest_frame(self) -> np.ndarray | None:
         """Retrieve copy of the most recently annotated preview frame."""
         with self._frame_lock:
@@ -275,6 +380,7 @@ class PipelineEngine:
                 imgsz=self.det_imgsz,
                 conf=self.det_conf_thr,
                 device=self.det_device,
+                half=self._use_half,
                 verbose=False,
             )
             if not results or len(results[0].boxes) == 0:
@@ -578,13 +684,24 @@ class PipelineEngine:
                         )
                         sharpness = rect.sharpness
 
-                        # Top band OCR
-                        if self.crnn_model is not None and rect.top_band is not None:
+                        # Top band OCR: ONNX Runtime or PyTorch CRNN
+                        if self.crnn_onnx is not None and rect.top_band is not None:
+                            top_tensor = preprocess_plate_band(rect.top_band)
+                            ort_outs = self.crnn_onnx.run(top_tensor.numpy())
+                            log_probs = torch.from_numpy(ort_outs[0])
+                            dec = ctc_greedy_decode_with_conf(
+                                log_probs, charset=THAI_PLATE_CHARSET
+                            )
+                            if dec:
+                                plate_text, ocr_conf = dec[0]
+                        elif self.crnn_model is not None and rect.top_band is not None:
                             top_tensor = preprocess_plate_band(rect.top_band).to(
                                 self._crnn_device
                             )
+                            if self._use_half:
+                                top_tensor = top_tensor.half()
                             with torch.no_grad():
-                                log_probs = self.crnn_model(top_tensor)
+                                log_probs = self.crnn_model(top_tensor).float()
                             dec = ctc_greedy_decode_with_conf(
                                 log_probs, charset=THAI_PLATE_CHARSET
                             )

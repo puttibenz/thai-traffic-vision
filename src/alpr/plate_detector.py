@@ -35,6 +35,7 @@ class PlatePoseDetector:
         kpt_conf_thr: float = 0.5,
         blur_thr: float = 100.0,
         target_size: tuple[int, int] = (240, 110),
+        half: bool = False,
     ) -> None:
         self.model_path = Path(model_path)
         self.device = device
@@ -42,9 +43,11 @@ class PlatePoseDetector:
         self.kpt_conf_thr = kpt_conf_thr
         self.blur_thr = blur_thr
         self.target_size = target_size
+        self.half = bool(half)
 
         if self.model_path.exists():
-            self.model = YOLO(str(self.model_path))
+            # Explicitly specify task="pose" so ONNX models are parsed correctly as pose
+            self.model = YOLO(str(self.model_path), task="pose")
         else:
             self.model = None
 
@@ -66,10 +69,13 @@ class PlatePoseDetector:
             return []
 
         c_thr = conf_thr if conf_thr is not None else self.conf_thr
+        use_half = bool(self.half and ("cuda" in str(self.device) or isinstance(self.device, int)))
+
         results = self.model.predict(
             source=vehicle_crop,
             conf=c_thr,
             device=self.device,
+            half=use_half,
             verbose=False,
         )
 

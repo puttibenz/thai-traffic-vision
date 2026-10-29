@@ -1,3 +1,10 @@
+runtime:
+  backend: "pytorch_fp32"
+  device: "cpu"
+  detector_onnx_path: "models/yolo11s_thai_v2.onnx"
+  plate_pose_onnx_path: "models/yolo11n_plate_pose_v1.onnx"
+  crnn_onnx_path: "models/crnn_thai_v1.onnx"
+
 detector:
   model_path: "models/yolo11s_thai_v2.pt"
   imgsz: 640

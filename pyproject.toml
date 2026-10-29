@@ -20,6 +20,8 @@ dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.30.0",
     "sqlmodel>=0.0.21",
+    "onnx>=1.16.0",
+    "onnxruntime-gpu>=1.19.0",
 ]
 
 [project.optional-dependencies]
