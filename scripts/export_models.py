@@ -260,6 +260,9 @@ def export_yolo_to_onnx(
     yolo_model.model.eval()
     with torch.no_grad():
         pyt_in = torch.from_numpy(norm_img.astype(np.float32))
+        param = next(yolo_model.model.parameters(), None)
+        if param is not None:
+            pyt_in = pyt_in.to(device=param.device, dtype=param.dtype)
         pyt_out = yolo_model.model(pyt_in)
         if isinstance(pyt_out, (list, tuple)):
             pyt_out = pyt_out[0]
