@@ -203,3 +203,31 @@ def test_pipeline_engine_real_models_smoke(tmp_path: Path) -> None:
 
     assert engine.is_running is False
     assert engine.processed_frames >= 1
+
+
+def test_pipeline_engine_invalid_backend_raises(tmp_path: Path) -> None:
+    """Verify ValueError when unsupported backend is requested."""
+    video_path = create_test_video(tmp_path / "test_err.mp4", num_frames=2)
+    with pytest.raises(ValueError, match="Unsupported backend"):
+        PipelineEngine(
+            job_id="job-err",
+            source_url=video_path,
+            scene_config_path="configs/scenes/scene_01_cctv.json",
+            config_path="configs/pipeline.yaml",
+            backend_override="invalid_backend",
+        )
+
+
+def test_pipeline_engine_backend_overrides(tmp_path: Path) -> None:
+    """Verify backend and device overrides."""
+    video_path = create_test_video(tmp_path / "test_overrides.mp4", num_frames=2)
+    engine = PipelineEngine(
+        job_id="job-override",
+        source_url=video_path,
+        scene_config_path="configs/scenes/scene_01_cctv.json",
+        config_path="configs/pipeline.yaml",
+        backend_override="onnx_fp32",
+        device_override="cpu",
+    )
+    assert engine.backend == "onnx_fp32"
+    assert engine.device == "cpu"
