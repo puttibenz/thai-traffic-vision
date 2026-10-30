@@ -57,6 +57,44 @@ def test_run_full_dev_eval_missing_weights(tmp_path: Path) -> None:
     assert "not found" in res["error"]
 
 
+def test_run_full_dev_eval_logic(tmp_path: Path) -> None:
+    """Verify full-dev evaluation compares actual metrics against minimum targets."""
+    dummy_weights = tmp_path / "dummy_v4.pt"
+    dummy_weights.write_text("weights")
+
+    # 1. Passing metrics
+    report_pass = tmp_path / "report_pass.json"
+    report_pass.write_text(
+        json.dumps({
+            "models/dummy_v4.pt": {
+                "mapped_4class": {"mAP50": 0.48},
+                "speed": {"fps": 55.0},
+            }
+        })
+    )
+    res_pass = run_full_dev_eval(
+        weights_path=str(dummy_weights), eval_json_path=str(report_pass)
+    )
+    assert res_pass["status"] == "passed"
+    assert res_pass["measured"]["mapped_mAP50"] == 0.48
+
+    # 2. Failing metrics (mAP too low)
+    report_fail = tmp_path / "report_fail.json"
+    report_fail.write_text(
+        json.dumps({
+            "models/dummy_v4.pt": {
+                "mapped_4class": {"mAP50": 0.32},
+                "speed": {"fps": 55.0},
+            }
+        })
+    )
+    res_fail = run_full_dev_eval(
+        weights_path=str(dummy_weights), eval_json_path=str(report_fail)
+    )
+    assert res_fail["status"] == "failed"
+    assert "did not meet minimum targets" in res_fail["error"]
+
+
 def test_main_cli_smoke_mode(tmp_path: Path) -> None:
     """Verify main CLI returns 0 on smoke mode execution and writes output JSON."""
     out_json = tmp_path / "ci_out.json"

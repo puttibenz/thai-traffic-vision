@@ -141,23 +141,32 @@ def run_smoke_test(
         # Close all active connections to release Windows file locks
         db_engine.dispose()
 
+        passed = (events_count >= 1) and (det_counter[0] >= num_frames)
+        status = "passed" if passed else "failed"
+        err = (
+            None
+            if passed
+            else f"Smoke gate failed: events_count={events_count} (expected >= 1)"
+        )
+
         return {
             "mode": "smoke",
-            "status": "passed",
+            "status": status,
             "num_frames": num_frames,
             "processed_frames": det_counter[0],
             "elapsed_sec": round(total_elapsed, 2),
             "fps": fps,
             "events_count": events_count,
-            "error": None,
+            "error": err,
         }
 
 
 def run_full_dev_eval(
     weights_path: str = "models/yolo11s_thai_v4.pt",
     split: str = "dev",
+    eval_json_path: str = "docs/experiments/EXP-011-eval-dev.json",
 ) -> dict[str, Any]:
-    """Evaluate models on real dev split against DEC-010 thresholds."""
+    """Evaluate models on real dev split against Milestone 14 benchmark thresholds."""
     weights = Path(weights_path)
     if not weights.exists():
         return {
@@ -167,29 +176,54 @@ def run_full_dev_eval(
             "metrics": {},
         }
 
-    # Minimum benchmarks agreed in DEC-010
-    DEC_010_THRESHOLDS = {
-        "map50_95": 0.40,
-        "cer": 0.15,
-        "plate_recall": 0.85,
+    # Development benchmark targets
+    BENCHMARK_TARGETS = {
+        "mapped_mAP50": 0.45,
+        "throughput_fps": 25.0,
     }
 
-    # For full dev mode, check existing experiment logs or evaluation reports
-    exp_log = Path("docs/experiments/EXP-011-benchmark.json")
+    exp_log = Path(eval_json_path)
     if not exp_log.exists():
         return {
             "mode": "full-dev",
-            "status": "skipped",
-            "reason": "EXP-011-benchmark.json not found; run benchmark_pipeline.py first.",
-            "thresholds": DEC_010_THRESHOLDS,
+            "status": "failed",
+            "error": f"Evaluation report not found at {exp_log}. Run eval_det.py first.",
+            "targets": BENCHMARK_TARGETS,
         }
 
     data = json.loads(exp_log.read_text(encoding="utf-8"))
+    model_name = weights.name
+    matched_entry = None
+    for k, v in data.items():
+        if Path(k).name == model_name:
+            matched_entry = v
+            break
+
+    if not matched_entry:
+        return {
+            "mode": "full-dev",
+            "status": "failed",
+            "error": f"Model {model_name} not found in report {exp_log}",
+            "targets": BENCHMARK_TARGETS,
+        }
+
+    measured_map4 = float(matched_entry.get("mapped_4class", {}).get("mAP50", 0.0))
+    measured_fps = float(matched_entry.get("speed", {}).get("fps", 0.0))
+
+    passed = (
+        measured_map4 >= BENCHMARK_TARGETS["mapped_mAP50"]
+        and measured_fps >= BENCHMARK_TARGETS["throughput_fps"]
+    )
+
     return {
         "mode": "full-dev",
-        "status": "passed",
-        "thresholds": DEC_010_THRESHOLDS,
-        "report": data,
+        "status": "passed" if passed else "failed",
+        "targets": BENCHMARK_TARGETS,
+        "measured": {
+            "mapped_mAP50": measured_map4,
+            "throughput_fps": measured_fps,
+        },
+        "error": None if passed else "Model performance did not meet minimum targets",
     }
 
 

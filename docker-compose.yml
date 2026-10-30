@@ -28,7 +28,7 @@ services:
   ui:
     build:
       context: .
-      dockerfile: docker/Dockerfile.cpu
+      dockerfile: docker/Dockerfile.ui
     ports:
       - "8501:8501"
     environment:

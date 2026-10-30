@@ -24,7 +24,7 @@
 
 2. **Dockerization, Compose Orchestration & WSL2 16GB RAM Guard ([`docker/`](../../docker/), [`docker-compose.yml`](../../docker-compose.yml) — Issue #83 / W14-2):**
    * สร้างไฟล์แนะนำการตั้งค่าทรัพยากรเครื่อง [`docker/wslconfig.example`](../../docker/wslconfig.example) สำหรับผู้ใช้ Windows WSL2 ที่มี RAM 16GB โดยจำกัด VM Memory ที่ 6GB, 4 vCPUs, และ Swap 2GB เพื่อป้องกัน OOM Crash
-   * สร้าง `docker/Dockerfile.cpu` (Base `python:3.11-slim`) และ `docker/Dockerfile.gpu` (Base `pytorch/pytorch:2.4.0-cuda12.4-cudnn9-runtime`)
+   * สร้าง `docker/Dockerfile.cpu` (Base `python:3.11-slim`), `docker/Dockerfile.gpu` (Base `pytorch/pytorch:2.4.0-cuda12.4-cudnn9-runtime`), และ `docker/Dockerfile.ui` (Lightweight Pure REST Dashboard)
    * สร้าง `docker-compose.yml` บริหารจัดการ 3 เซอร์วิสหลัก:
      1. `api` (FastAPI backend + Pipeline Engine) จำกัด RAM ไม่เกิน 4GB
      2. `ui` (Streamlit dashboard) จำกัด RAM ไม่เกิน 1GB พร้อม Healthcheck dependency รอ `api` พร้อมทำงาน
@@ -33,10 +33,10 @@
 
 3. **CI Smoke Regression Gate & Fast Synthetic Pipeline ([`scripts/ci_eval_smoke.py`](../../scripts/ci_eval_smoke.py), [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), [`tests/test_ci_eval_smoke.py`](../../tests/test_ci_eval_smoke.py) — Issue #84 / W14-3):**
    * พัฒนาสคริปต์ตรวจสอบการถดถอยของระบบ `scripts/ci_eval_smoke.py` รองรับ 2 โหมด:
-     - `--mode smoke`: สร้างคลิปวิดีโอสังเคราะห์ 15 เฟรมใน temp directory รันไปป์ไลน์ครบวงจร (Detector, Tracker, Line Counter, ALPR) บน CPU จบภายใน $< 1$ วินาที (ไม่พึ่งพาไฟล์ weights ขนาดใหญ่หรือวิดีโอดิบ)
-     - `--mode full-dev`: ตรวจสอบความถูกต้องของโมเดลจริงบนเครื่อง Local เทียบกับเกณฑ์ DEC-010
+     - `--mode smoke`: สร้างคลิปวิดีโอสังเคราะห์ 15 เฟรมใน temp directory รันไปป์ไลน์ครบวงจร (Detector, Tracker, Line Counter, ALPR) บน CPU จบภายใน 0.54-0.59 วินาที [วัดจริงบน CPU] (ไม่พึ่งพาไฟล์ weights ขนาดใหญ่หรือวิดีโอดิบ)
+     - `--mode full-dev`: ตรวจสอบความถูกต้องของโมเดลจริงบนเครื่อง Local เทียบกับเกณฑ์ Benchmark Dev Targets (mapped mAP50 >= 0.45, FPS >= 25)
    * เพิ่มขั้นตอนการตรวจ CI Smoke Gate ลงใน GitHub Actions Workflow ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml))
-   * สร้างชุดทดสอบ [`tests/test_ci_eval_smoke.py`](../../tests/test_ci_eval_smoke.py) ครอบคลุม 4 tests
+   * สร้างชุดทดสอบ [`tests/test_ci_eval_smoke.py`](../../tests/test_ci_eval_smoke.py) ครอบคลุม 5 tests
 
 4. **Export ONNX v4, Final 1-Time Test Split Audit & 800px Pipeline Benchmark ([`models/yolo11s_thai_v4.onnx`](../../models/yolo11s_thai_v4.onnx), [`docs/experiments/EXP-012.md`](../experiments/EXP-012.md) — Issue #85 / W14-4):**
    * ส่งออกโมเดล YOLO11s v4 สู่ ONNX ความละเอียด 800px (`models/yolo11s_thai_v4.onnx`) ผ่านการตรวจสอบ Parity กับ PyTorch
@@ -73,10 +73,10 @@
 ## 3. บทเรียนและข้อสรุปทางวิศวกรรม (Engineering Lessons Learned)
 
 1. **สถาปัตยกรรม Decoupled Frontend/Backend สำคัญอย่างยิ่งต่อระบบ Embedded/Edge:**
-   - การแยก Streamlit Dashboard ออกเป็น REST Client บริสุทธิ์ ทำให้ Container ของ UI ใช้ RAM ต่ำกว่า 300MB และไม่ต้องติดตั้ง PyTorch, CUDA หรือ ONNX Runtime ใน Container นั้น
+   - การแยก Streamlit Dashboard ออกเป็น REST Client บริสุทธิ์ ทำให้ Container ของ UI ไม่ต้องติดตั้ง PyTorch, CUDA หรือ ONNX Runtime ช่วยลดขนาด Container และประหยัด RAM บนเครื่อง 16GB [ประมาณการ Memory Limit ของ UI Container อยู่ที่ 1GB]
 2. **การป้องกัน OOM บนระบบ Development (WSL2 Guard):**
    - การตั้งค่า `.wslconfig` เพื่อจำกัดหน่วยความจำ VM ไว้ที่ 6GB ช่วยป้องกันไม่ให้ Docker หรือสคริปต์ประมวลผลดึง RAM จนทำให้ Windows Host ค้างหรือ BSOD
 3. **การทดสอบแบบ Synthetic Fast Smoke ใน CI/CD:**
-   - การจำลองข้อมูลวิดีโอและผลการตรวจจับแบบ Synthetic ใน `scripts/ci_eval_smoke.py` ทำให้เราสามารถทดสอบตรรกะของ Pipeline ทั้งหมด (NMS, ByteTrack, Line Crossing, Voter, Database Ingestion) บน GitHub Actions ได้ภายในเวลาเพียง 0.6 วินาที โดยไม่ต้องเก็บไฟล์โมเดลขนาดใหญ่ไว้ใน Git Repository
+   - การจำลองข้อมูลวิดีโอและผลการตรวจจับแบบ Synthetic ใน `scripts/ci_eval_smoke.py` ทำให้เราสามารถทดสอบตรรกะของ Pipeline ทั้งหมด (NMS, ByteTrack, Line Crossing, Voter, Database Ingestion) บน GitHub Actions ได้ภายในเวลาเพียง 0.54-0.59 วินาที [วัดจริงบน CPU] โดยไม่ต้องเก็บไฟล์โมเดลขนาดใหญ่ไว้ใน Git Repository
 4. **ความซื่อสัตย์ของตัวเลขและการจัดการ Domain Shift (DEC-010 Compliance):**
    - การยึดมั่นในการรันชุด `test` เพียง 1 ครั้ง ทำให้ได้ตัวเลขที่เป็นความจริงทางวิศวกรรม ไม่มีการหลอกตัวเองด้วยการ Overfit ไปป์ไลน์บนชุดทดสอบสุดท้าย
