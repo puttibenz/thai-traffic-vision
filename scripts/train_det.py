@@ -69,6 +69,7 @@ def train_model(
     scale: float = 0.5,
     cls_gain: float = 0.5,
     copy_paste: float = 0.0,
+    workers: int = 2,
     export_weights: Path | None = None,
 ) -> dict[str, Any]:
     """Train YOLO11 model with Ultralytics and track metadata via MLflow.
@@ -102,6 +103,7 @@ def train_model(
         scale=scale,
         cls=cls_gain,
         copy_paste=copy_paste,
+        workers=workers,
         verbose=True,
         plots=True,
     )
@@ -206,6 +208,9 @@ def main() -> None:
         "--copy-paste", type=float, default=0.0, help="Segment copy-paste probability"
     )
     parser.add_argument(
+        "--workers", type=int, default=2, help="Number of dataloader worker processes (default: 2)"
+    )
+    parser.add_argument(
         "--export-weights", type=Path, default=None, help="Destination to export best.pt"
     )
     parser.add_argument(
@@ -232,6 +237,7 @@ def main() -> None:
         scale=args.scale,
         cls_gain=args.cls,
         copy_paste=args.copy_paste,
+        workers=args.workers,
         export_weights=args.export_weights,
     )
 

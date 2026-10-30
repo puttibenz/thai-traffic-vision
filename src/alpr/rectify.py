@@ -232,6 +232,7 @@ def split_plate_bands(
     bottom_ratio: tuple[float, float] = (0.62, 1.0),
     top_size: tuple[int, int] | None = None,
     bottom_size: tuple[int, int] | None = None,
+    horizontal_margin_ratio: float = 0.0,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Split a rectified plate horizontally into top band (plate number) and bottom band (province).
 
@@ -253,8 +254,14 @@ def split_plate_bands(
     y1_bot = int(round(h * bottom_ratio[0]))
     y2_bot = max(y1_bot + 1, int(round(h * bottom_ratio[1])))
 
-    top_band = rectified_plate[y1_top:y2_top, :]
-    bottom_band = rectified_plate[y1_bot:y2_bot, :]
+    if horizontal_margin_ratio > 0.0:
+        x1 = int(round(w * horizontal_margin_ratio))
+        x2 = max(x1 + 1, int(round(w * (1.0 - horizontal_margin_ratio))))
+    else:
+        x1, x2 = 0, w
+
+    top_band = rectified_plate[y1_top:y2_top, x1:x2]
+    bottom_band = rectified_plate[y1_bot:y2_bot, x1:x2]
 
     if top_size is not None and top_size[0] > 0 and top_size[1] > 0:
         top_band = cv2.resize(top_band, top_size, interpolation=cv2.INTER_LINEAR)
@@ -304,6 +311,7 @@ def rectify_plate(
     blur_thr: float = 100.0,
     top_size: tuple[int, int] | None = None,
     bottom_size: tuple[int, int] | None = None,
+    horizontal_margin_ratio: float = 0.0,
 ) -> RectifiedPlateResult:
     """Orchestrate 4-point keypoint rectification with two-tier fallback and quality gating.
 
@@ -393,6 +401,7 @@ def rectify_plate(
         rectified,
         top_size=top_size,
         bottom_size=bottom_size,
+        horizontal_margin_ratio=horizontal_margin_ratio,
     )
 
     return RectifiedPlateResult(

@@ -250,7 +250,7 @@ def evaluate_engine_all_modes(
         gt_plate = track_recs[0]["plate_number"]
         gt_prov = track_recs[0]["province"]
 
-        if engine_name == "crnn" and crnn_model is not None and crnn_dev is not None:
+        if engine_name in ("crnn", "hybrid") and crnn_model is not None and crnn_dev is not None:
             f_preds = run_crnn_inference_on_track(track_recs, crnn_model, crnn_dev, easyocr_reader)
         elif engine_name == "easyocr" and easyocr_reader is not None:
             f_preds = run_easyocr_inference_on_track(track_recs, easyocr_reader)
@@ -286,6 +286,22 @@ def evaluate_engine_all_modes(
 
         v_plate = vote_res.plate_number
         v_prov = vote_res.province
+
+        # Hybrid smart fallback:
+        # If vote_res is ambiguous (confidence < 0.60 or invalid format),
+        # query EasyOCR on the single sharpest frame of this track
+        triggered_fallback = False
+        if engine_name == "hybrid" and easyocr_reader is not None:
+            if not vote_res.is_valid_format or vote_res.confidence < 0.60:
+                best_top = read_image_safe(track_recs[best_sh_idx]["top_band_path"])
+                if best_top is not None:
+                    e_res = easyocr_reader.readtext(best_top, detail=0)
+                    if e_res:
+                        e_text = normalize_plate_text("".join(e_res))
+                        if len(e_text) >= 4:
+                            v_plate = e_text
+                            triggered_fallback = True
+
         voting_preds.append((v_plate, v_prov))
         voting_targets.append((gt_plate, gt_prov))
 
@@ -314,6 +330,7 @@ def evaluate_engine_all_modes(
                 "max_sharpness": round(float(np.max([fp["sharpness"] for fp in f_preds])), 1),
                 "is_valid_format": vote_res.is_valid_format,
                 "needs_review": needs_review,
+                "triggered_fallback": triggered_fallback,
             }
         )
 
@@ -449,6 +466,19 @@ def main() -> None:
         )
         models_results["crnn"] = crnn_res
 
+    # Hybrid Benchmark (CRNN per-frame + EasyOCR Smart Fallback on ambiguous tracks)
+    if crnn_model is not None and easyocr_reader is not None:
+        print("\n[*] Evaluating Hybrid (CRNN + EasyOCR Smart Fallback) across modes...")
+        hybrid_res = evaluate_engine_all_modes(
+            tracks=tracks,
+            records=records,
+            engine_name="hybrid",
+            crnn_model=crnn_model,
+            crnn_dev=dev,
+            easyocr_reader=easyocr_reader,
+        )
+        models_results["hybrid"] = hybrid_res
+
     summary: dict[str, Any] = {
         "split": args.split,
         "num_samples": len(records),
@@ -469,7 +499,13 @@ def main() -> None:
     print("-" * 88)
 
     for m_key, m_val in models_results.items():
-        m_name = "EasyOCR Baseline" if m_key == "easyocr" else "Custom CRNN"
+        if m_key == "easyocr":
+            m_name = "EasyOCR Baseline"
+        elif m_key == "crnn":
+            m_name = "Custom CRNN"
+        else:
+            m_name = "Hybrid (CRNN + Smart Fallback)"
+
         for mode_key, mode_title in [
             ("all_frames", "1. All-Frames (Frame-level)"),
             ("single_frame_sharpest", "2. Single-Frame (Best Sharpness)"),

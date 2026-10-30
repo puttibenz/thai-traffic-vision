@@ -298,6 +298,10 @@ def train_crnn(
     lr_stage1: float = 1e-3,
     lr_stage2: float = 2e-4,
     seed: int = 42,
+    init_weights: Path | None = None,
+    real_replicate: int = 5,
+    synth_replay: int = 2000,
+    export_onnx: bool = True,
 ) -> dict[str, Any]:
     """Execute Curriculum Training for CRNN."""
     set_seed(seed)
@@ -334,6 +338,15 @@ def train_crnn(
     best_exact_match = 0.0
     output_weights.parent.mkdir(parents=True, exist_ok=True)
 
+    if init_weights is not None and init_weights.exists():
+        print(f"[*] Loading initial checkpoint from {init_weights}")
+        st = torch.load(str(init_weights), map_location=device, weights_only=True)
+        model.load_state_dict(st["model_state_dict"] if "model_state_dict" in st else st)
+        base_cer, base_em = evaluate_dev_cer(model, dev_loader, device)
+        best_dev_cer = base_cer
+        best_exact_match = base_em
+        print(f"[*] Base model initial Dev CER: {base_cer * 100:.2f}%, EM: {base_em * 100:.2f}%")
+
     # Initialize MLflow run
     mlflow.set_experiment("ThaiTraffic-ALPR")
     with mlflow.start_run(run_name="train-crnn-curriculum-v1"):
@@ -349,84 +362,89 @@ def train_crnn(
                 "num_synth": len(synth_samples),
                 "num_real_train": len(real_train_samples),
                 "num_real_dev": len(real_dev_samples),
+                "init_weights": str(init_weights) if init_weights else "none",
+                "real_replicate": real_replicate,
+                "synth_replay": synth_replay,
             }
         )
+
+        global_epoch = 0
 
         # -------------------------------------------------------------
         # STAGE 1: Synthetic Pre-training
         # -------------------------------------------------------------
-        print("\n" + "=" * 65)
-        print("STAGE 1: Pre-training on Synthetic Dataset (Glyphs & CTC Alignment)")
-        print("=" * 65)
+        if stage1_epochs > 0:
+            print("\n" + "=" * 65)
+            print("STAGE 1: Pre-training on Synthetic Dataset (Glyphs & CTC Alignment)")
+            print("=" * 65)
 
-        stage1_dataset = PlateBandDataset(synth_samples, augment=True)
-        stage1_loader = DataLoader(
-            stage1_dataset,
-            batch_size=batch_size,
-            shuffle=True,
-            collate_fn=collate_crnn_batch,
-            drop_last=False,
-        )
-
-        optimizer = torch.optim.AdamW(model.parameters(), lr=lr_stage1, weight_decay=1e-4)
-        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
-            optimizer, T_max=stage1_epochs, eta_min=1e-5
-        )
-
-        global_epoch = 0
-        for ep in range(1, stage1_epochs + 1):
-            global_epoch += 1
-            model.train()
-            running_loss = 0.0
-            total_batches = 0
-
-            pbar = tqdm(stage1_loader, desc=f"Stage 1 Epoch {ep}/{stage1_epochs}")
-            for batch in pbar:
-                images = batch["images"].to(device)
-                targets = batch["targets"].to(device)
-                input_lengths = batch["input_lengths"].to(device)
-                target_lengths = batch["target_lengths"].to(device)
-
-                optimizer.zero_grad()
-                log_probs = model(images)  # (40, B, 53)
-
-                loss = ctc_loss(log_probs, targets, input_lengths, target_lengths)
-                if not torch.isnan(loss) and not torch.isinf(loss):
-                    loss.backward()
-                    torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=5.0)
-                    optimizer.step()
-                    running_loss += float(loss.item())
-                    total_batches += 1
-                    pbar.set_postfix({"loss": f"{loss.item():.4f}"})
-
-            scheduler.step()
-            avg_train_loss = running_loss / max(total_batches, 1)
-
-            # Evaluate dev set
-            dev_cer, dev_em = evaluate_dev_cer(model, dev_loader, device)
-            print(
-                f"[*] S1 Epoch {ep:02d} | Train Loss: {avg_train_loss:.4f} | "
-                f"Dev CER: {dev_cer * 100:.2f}% | Dev EM: {dev_em * 100:.2f}%"
+            stage1_dataset = PlateBandDataset(synth_samples, augment=True)
+            stage1_loader = DataLoader(
+                stage1_dataset,
+                batch_size=batch_size,
+                shuffle=True,
+                collate_fn=collate_crnn_batch,
+                drop_last=False,
             )
 
-            mlflow.log_metrics(
-                {
-                    "train_loss": avg_train_loss,
-                    "dev_cer": dev_cer,
-                    "dev_exact_match": dev_em,
-                    "lr": scheduler.get_last_lr()[0],
-                },
-                step=global_epoch,
+            optimizer = torch.optim.AdamW(model.parameters(), lr=lr_stage1, weight_decay=1e-4)
+            scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+                optimizer, T_max=stage1_epochs, eta_min=1e-5
             )
 
-            if dev_cer < best_dev_cer:
-                best_dev_cer = dev_cer
-                best_exact_match = dev_em
-                torch.save(model.state_dict(), str(output_weights))
+            for ep in range(1, stage1_epochs + 1):
+                global_epoch += 1
+                model.train()
+                running_loss = 0.0
+                total_batches = 0
+
+                pbar = tqdm(stage1_loader, desc=f"Stage 1 Epoch {ep}/{stage1_epochs}")
+                for batch in pbar:
+                    images = batch["images"].to(device)
+                    targets = batch["targets"].to(device)
+                    input_lengths = batch["input_lengths"].to(device)
+                    target_lengths = batch["target_lengths"].to(device)
+
+                    optimizer.zero_grad()
+                    log_probs = model(images)  # (40, B, 53)
+
+                    loss = ctc_loss(log_probs, targets, input_lengths, target_lengths)
+                    if not torch.isnan(loss) and not torch.isinf(loss):
+                        loss.backward()
+                        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=5.0)
+                        optimizer.step()
+                        running_loss += float(loss.item())
+                        total_batches += 1
+                        pbar.set_postfix({"loss": f"{loss.item():.4f}"})
+
+                scheduler.step()
+                avg_train_loss = running_loss / max(total_batches, 1)
+
+                # Evaluate dev set
+                dev_cer, dev_em = evaluate_dev_cer(model, dev_loader, device)
                 print(
-                    f"    [+] New Best Checkpoint saved to {output_weights} "
-                    f"(Dev CER: {dev_cer * 100:.2f}%)"
+                    f"[*] S1 Epoch {ep:02d} | Train Loss: {avg_train_loss:.4f} | "
+                    f"Dev CER: {dev_cer * 100:.2f}% | Dev EM: {dev_em * 100:.2f}%"
                 )
+
+                mlflow.log_metrics(
+                    {
+                        "train_loss": avg_train_loss,
+                        "dev_cer": dev_cer,
+                        "dev_exact_match": dev_em,
+                        "lr": scheduler.get_last_lr()[0],
+                    },
+                    step=global_epoch,
+                )
+
+                if dev_cer < best_dev_cer:
+                    best_dev_cer = dev_cer
+                    best_exact_match = dev_em
+                    torch.save(model.state_dict(), str(output_weights))
+                    print(
+                        f"    [+] New Best Checkpoint saved to {output_weights} "
+                        f"(Dev CER: {dev_cer * 100:.2f}%)"
+                    )
 
         # -------------------------------------------------------------
         # STAGE 2: Fine-tuning with Replay Mix (Real Train + Synth Replay)
@@ -447,10 +465,10 @@ def train_crnn(
                 f"(EM: {init_em * 100:.2f}%)"
             )
 
-        # Oversample real train (42 samples * 25 = 1,050 samples)
-        # In each epoch, 400 synthetic replay samples are freshly sampled
-        # Total per epoch: ~1,450 samples (72% real domain, 28% synthetic replay)
-        replicated_real = real_train_samples * 25
+        # Oversample real train with controlled replication factor (default 5x)
+        # In each epoch, synth_replay samples are freshly sampled from synthetic set
+        # to prevent BiLSTM language memorization
+        replicated_real = real_train_samples * real_replicate
 
         optimizer = torch.optim.AdamW(model.parameters(), lr=lr_stage2, weight_decay=1e-4)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
@@ -464,8 +482,11 @@ def train_crnn(
             total_batches = 0
 
             # Freshly sample replay and re-shuffle per epoch
-            synth_replay = random.sample(synth_samples, min(len(synth_samples), 400))
-            stage2_samples = replicated_real + synth_replay
+            replay_count = min(len(synth_samples), synth_replay)
+            synth_replay_samples = (
+                random.sample(synth_samples, replay_count) if synth_samples else []
+            )
+            stage2_samples = replicated_real + synth_replay_samples
             random.shuffle(stage2_samples)
 
             stage2_dataset = PlateBandDataset(stage2_samples, augment=True)
@@ -525,6 +546,18 @@ def train_crnn(
                     f"(Dev CER: {dev_cer * 100:.2f}%)"
                 )
 
+        # Export ONNX if requested
+        if export_onnx and output_weights.exists():
+            try:
+                from scripts.export_models import export_crnn_to_onnx
+
+                onnx_out = output_weights.with_suffix(".onnx")
+                print(f"[*] Exporting ONNX model to {onnx_out}...")
+                export_crnn_to_onnx(output_weights, onnx_out, opset=17, dynamic=True, half=False)
+                print(f"[+] Successfully exported {onnx_out}")
+            except Exception as e:
+                print(f"[!] Warning: ONNX export skipped or failed: {e}")
+
         # Log final artifacts and params
         weights_sha = compute_file_sha256(output_weights)
         mlflow.log_params({"weights_sha256": weights_sha})
@@ -568,12 +601,35 @@ def main() -> None:
         default=Path("models/crnn_thai_v1.pt"),
         help="Path to export best CRNN weights",
     )
+    parser.add_argument(
+        "--init-weights",
+        type=Path,
+        default=None,
+        help="Path to optional initial weights checkpoint to warm-start from",
+    )
     parser.add_argument("--stage1-epochs", type=int, default=30, help="Stage 1 synthetic epochs")
     parser.add_argument("--stage2-epochs", type=int, default=30, help="Stage 2 fine-tune epochs")
     parser.add_argument("--batch-size", type=int, default=32, help="Mini-batch size")
     parser.add_argument("--lr-stage1", type=float, default=1e-3, help="Stage 1 learning rate")
     parser.add_argument("--lr-stage2", type=float, default=2e-4, help="Stage 2 learning rate")
+    parser.add_argument(
+        "--real-replicate",
+        type=int,
+        default=5,
+        help="Replication factor for real plates",
+    )
+    parser.add_argument(
+        "--synth-replay",
+        type=int,
+        default=2000,
+        help="Number of replay synth samples per epoch",
+    )
     parser.add_argument("--seed", type=int, default=42, help="Random seed")
+    parser.add_argument(
+        "--no-export-onnx",
+        action="store_true",
+        help="Disable automatic ONNX export",
+    )
 
     args = parser.parse_args()
     train_crnn(
@@ -586,6 +642,10 @@ def main() -> None:
         lr_stage1=args.lr_stage1,
         lr_stage2=args.lr_stage2,
         seed=args.seed,
+        init_weights=args.init_weights,
+        real_replicate=args.real_replicate,
+        synth_replay=args.synth_replay,
+        export_onnx=not args.no_export_onnx,
     )
 
 

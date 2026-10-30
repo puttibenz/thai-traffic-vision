@@ -106,6 +106,7 @@ class PlatePoseDetector:
                 target_size=self.target_size,
                 kpt_conf_thr=self.kpt_conf_thr,
                 blur_thr=self.blur_thr,
+                horizontal_margin_ratio=0.04,
             )
 
             detections.append(
