@@ -139,6 +139,8 @@ def test_pipeline_engine_deterministic_flow(tmp_path: Path) -> None:
         assert plates[0].plate_text == "3กธ5415"
         assert plates[0].province == "กรุงเทพมหานคร"
         assert plates[0].is_valid_format is True
+        assert plates[0].crop_path is not None
+        assert Path(plates[0].crop_path).exists()
 
 
 def test_pipeline_engine_early_stop(tmp_path: Path) -> None:

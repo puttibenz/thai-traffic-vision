@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -211,3 +212,81 @@ def test_api_delete_persists_processed_frames() -> None:
     assert res_del.status_code == 200
     assert res_del.json()["status"] == "completed"
     assert res_del.json()["processed_frames"] == 10
+
+
+def test_api_fetch_plate_crop(tmp_path: Path) -> None:
+    """Test GET /v1/plates/{plate_id}/crop endpoint."""
+    from sqlmodel import Session
+
+    from src.serving.db import get_engine, init_db, upsert_plate_read
+
+    db_path = tmp_path / "test_crop.db"
+    db_engine = get_engine(f"sqlite:///{db_path}")
+    init_db(db_engine)
+
+    # Create dummy crop image file
+    crop_dir = tmp_path / "crops"
+    crop_dir.mkdir(parents=True, exist_ok=True)
+    crop_file = crop_dir / "1.jpg"
+    dummy_jpeg_bytes = (
+        b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xdb"
+    )
+    crop_file.write_bytes(dummy_jpeg_bytes)
+
+    with Session(db_engine) as session:
+        # Record with existing crop file
+        p1 = upsert_plate_read(
+            session=session,
+            job_id="job-crop-1",
+            track_id=1,
+            plate_text="1กข1234",
+            display_text="1กข 1234",
+            province="กรุงเทพมหานคร",
+            confidence=0.95,
+            is_valid_format=True,
+            needs_review=False,
+            num_frames=5,
+            timestamp=1.0,
+            crop_path=str(crop_file),
+        )
+        p1_id = p1.id
+
+        # Record without crop file
+        p2 = upsert_plate_read(
+            session=session,
+            job_id="job-crop-1",
+            track_id=2,
+            plate_text="2กข5678",
+            display_text="2กข 5678",
+            province="กรุงเทพมหานคร",
+            confidence=0.80,
+            is_valid_format=True,
+            needs_review=True,
+            num_frames=3,
+            timestamp=2.0,
+            crop_path=None,
+        )
+        p2_id = p2.id
+
+    app = create_app(
+        db_url=f"sqlite:///{db_path}",
+        pipeline_config_path="configs/pipeline.yaml",
+        engine_factory=mock_engine_factory,
+    )
+    client = TestClient(app)
+
+    # 1. Success case: fetch existing crop
+    res1 = client.get(f"/v1/plates/{p1_id}/crop")
+    assert res1.status_code == 200
+    assert res1.headers["content-type"] == "image/jpeg"
+    assert res1.content == dummy_jpeg_bytes
+
+    # 2. 404 case: plate record exists but crop_path is None
+    res2 = client.get(f"/v1/plates/{p2_id}/crop")
+    assert res2.status_code == 404
+    assert "no crop path" in res2.json()["detail"].lower()
+
+    # 3. 404 case: non-existent plate record
+    res3 = client.get("/v1/plates/99999/crop")
+    assert res3.status_code == 404
+    assert "not found" in res3.json()["detail"].lower()

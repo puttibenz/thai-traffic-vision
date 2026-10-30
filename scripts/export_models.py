@@ -402,7 +402,7 @@ def main() -> None:
             weights_path=w_path,
             output_path=args.output,
             opset=args.opset,
-            dynamic=args.dynamic or True,
+            dynamic=True,  # CRNN always requires dynamic batch dimension
             half=args.half,
         )
         print(f"Exported CRNN to {res.onnx_path} (Parity passed: {res.passed_parity})")

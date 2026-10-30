@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, text
 
@@ -232,6 +232,33 @@ def create_app(
             needs_review=needs_review,
             limit=limit,
         )
+
+    @app.get("/v1/plates/{plate_id}/crop")
+    def fetch_plate_crop(
+        plate_id: int, session: Session = Depends(get_db_session)
+    ) -> FileResponse:
+        """Fetch cropped license plate image for a specific plate read record."""
+        plate = session.get(PlateRead, plate_id)
+        if plate is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Plate read record not found: {plate_id}",
+            )
+
+        if not plate.crop_path:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"No crop path recorded for plate read: {plate_id}",
+            )
+
+        p = Path(plate.crop_path)
+        if not p.exists() or not p.is_file():
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Plate crop file not found on disk: {plate.crop_path}",
+            )
+
+        return FileResponse(str(p), media_type="image/jpeg")
 
     @app.get("/v1/stream/{job_id}")
     def live_stream(
