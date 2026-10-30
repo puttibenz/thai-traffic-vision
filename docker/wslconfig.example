@@ -1,0 +1,25 @@
+# WSL2 Configuration Guard for 16GB RAM Systems
+# ThaiTraffic Vision (Issue #83)
+#
+# To apply this on Windows Host:
+# 1. Copy this file to %USERPROFILE%\.wslconfig
+#    (e.g., C:\Users\<Username>\.wslconfig)
+# 2. Run PowerShell:
+#    wsl --shutdown
+# 3. Relaunch WSL2 terminal or Docker Desktop
+#
+# NOTE: Never automate writing to %USERPROFILE%\.wslconfig from inside scripts or containers.
+# Manual user placement is required to protect host stability.
+
+[wsl2]
+# Restrict WSL2 VM to max 6GB RAM (leaves ~10GB for Windows Host & Display)
+memory=6GB
+
+# Restrict virtual processors to 4 vCPUs
+processors=4
+
+# Cap swap size to prevent disk thrashing
+swap=2GB
+
+# Disable GUI applications overhead if not strictly required
+guiApplications=false

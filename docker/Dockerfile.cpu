@@ -1,0 +1,60 @@
+# Multi-stage CPU Dockerfile for ThaiTraffic Vision API & UI
+# Base: Python 3.11 Slim (Debian)
+FROM python:3.11-slim
+
+# Prevent interactive prompts during package install
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PATH="/root/.local/bin:${PATH}"
+
+# Install minimal OS dependencies for OpenCV, FFmpeg, and curl (healthcheck)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg \
+    libgl1 \
+    libglib2.0-0 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install uv package manager
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+
+WORKDIR /app
+
+# Copy dependency configuration
+COPY pyproject.toml README.md ./
+
+# Install Python dependencies using uv (CPU mode)
+RUN uv pip install --system --no-cache \
+    torch --index-url https://download.pytorch.org/whl/cpu && \
+    uv pip install --system --no-cache \
+    torchvision --index-url https://download.pytorch.org/whl/cpu && \
+    uv pip install --system --no-cache \
+    "onnxruntime>=1.19.0" \
+    "opencv-python-headless>=4.10.0" \
+    "ultralytics>=8.3.0" \
+    "fastapi>=0.115.0" \
+    "uvicorn[standard]>=0.30.0" \
+    "sqlmodel>=0.0.21" \
+    "pydantic>=2.8.0" \
+    "pyyaml>=6.0.0" \
+    "scipy>=1.13.0" \
+    "pandas>=2.2.0" \
+    "numpy>=1.26.0,<2.0.0" \
+    "streamlit>=1.39.0" \
+    "httpx>=0.27.0" \
+    "tqdm>=4.66.0"
+
+# Copy source code and default configs
+COPY src/ ./src/
+COPY configs/ ./configs/
+
+# Expose backend REST port and Streamlit port
+EXPOSE 8000 8501
+
+# Healthcheck targeting readiness endpoint
+HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=3 \
+    CMD curl -f http://localhost:8000/health/ready || exit 1
+
+# Default CMD runs FastAPI backend
+CMD ["uvicorn", "src.serving.app:app", "--host", "0.0.0.0", "--port", "8000"]
