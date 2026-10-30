@@ -239,6 +239,8 @@ class PipelineEngine:
         self._plate_boxes_cache: dict[int, tuple[float, float, float, float]] = {}
         self._emitted_plates: dict[int, tuple[str, str, float]] = {}
         self._sharpest_top_crops: dict[int, tuple[float, np.ndarray]] = {}
+        self._saved_crop_paths: dict[int, str] = {}
+        self.crops_dir: Path = Path("runs/crops") / self.job_id
 
         # ALPR Detector & Recognizer initialization
         self.plate_detector: PlatePoseDetector | None = None
@@ -751,10 +753,33 @@ class PipelineEngine:
                         self._plate_boxes_cache[track_id] = rel_plate_box
 
                 if plate_text and sharpness >= self.min_plate_sh:
-                    if rect is not None and rect.top_band is not None:
+                    crop_to_save: np.ndarray | None = None
+                    if (
+                        rect is not None
+                        and rect.rectified_image is not None
+                        and rect.rectified_image.size > 0
+                    ):
+                        crop_to_save = rect.rectified_image
+                    elif crop is not None and crop.size > 0:
+                        crop_to_save = crop
+
+                    if crop_to_save is not None:
                         curr_sh, _ = self._sharpest_top_crops.get(track_id, (0.0, None))
                         if sharpness > curr_sh:
-                            self._sharpest_top_crops[track_id] = (sharpness, rect.top_band.copy())
+                            top_b = (
+                                rect.top_band.copy()
+                                if (rect is not None and rect.top_band is not None)
+                                else crop_to_save.copy()
+                            )
+                            self._sharpest_top_crops[track_id] = (sharpness, top_b)
+                            try:
+                                self.crops_dir.mkdir(parents=True, exist_ok=True)
+                                crop_file_path = self.crops_dir / f"{track_id}.jpg"
+                                cv2.imwrite(str(crop_file_path), crop_to_save)
+                                saved_p = str(crop_file_path).replace("\\", "/")
+                                self._saved_crop_paths[track_id] = saved_p
+                            except Exception as save_err:
+                                logger.warning("Failed to save plate crop image: %s", save_err)
 
                     obs = FramePlateObservation(
                         plate_text=plate_text,
@@ -821,6 +846,7 @@ class PipelineEngine:
                                 needs_review=needs_review,
                                 num_frames=vote_res.num_frames,
                                 timestamp=ts,
+                                crop_path=self._saved_crop_paths.get(track_id),
                             )
                         )
             except Exception as e:

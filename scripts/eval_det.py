@@ -370,8 +370,8 @@ def main() -> None:
     parser.add_argument(
         "--imgsz",
         type=int,
-        default=640,
-        help="Input image resolution",
+        default=800,
+        help="Input image resolution (default: 800 for YOLO11s v4)",
     )
     parser.add_argument(
         "--device",
@@ -476,11 +476,15 @@ def main() -> None:
     print("=" * 84)
 
     # Save output JSON
-    out_json = (
-        args.output_json
-        if args.output_json
-        else Path(f"docs/experiments/EXP-002-{args.split}-results.json")
-    )
+    if args.output_json:
+        out_json = args.output_json
+    else:
+        model_tag = (
+            Path(list(all_results.keys())[0]).stem
+            if len(all_results) == 1
+            else "multi-model"
+        )
+        out_json = Path(f"docs/experiments/eval-{model_tag}-{args.split}-results.json")
     out_json.parent.mkdir(parents=True, exist_ok=True)
     with open(out_json, "w", encoding="utf-8") as f:
         json.dump(all_results, f, indent=2)
