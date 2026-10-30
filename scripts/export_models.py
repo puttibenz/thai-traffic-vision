@@ -303,7 +303,7 @@ def export_all_models(
     results: list[ExportResult] = []
 
     tasks = [
-        ("detector", Path("models/yolo11s_thai_v2.pt")),
+        ("detector", Path("models/yolo11s_thai_v4.pt")),
         ("plate_pose", Path("models/yolo11n_plate_pose_v1.pt")),
         ("crnn", Path("models/crnn_thai_v1.pt")),
     ]
@@ -327,6 +327,7 @@ def export_all_models(
                 opset=opset,
                 dynamic=dynamic,
                 half=half,
+                imgsz=(800 if m_type == "detector" else 640),
             )
         results.append(res)
         logger.info(
@@ -382,8 +383,8 @@ def main() -> None:
     parser.add_argument(
         "--imgsz",
         type=int,
-        default=640,
-        help="Image size for YOLO models (default: 640)",
+        default=None,
+        help="Image size for YOLO models (default: 800 for detector, 640 for plate_pose)",
     )
 
     args = parser.parse_args()
@@ -407,7 +408,7 @@ def main() -> None:
         print(f"Exported CRNN to {res.onnx_path} (Parity passed: {res.passed_parity})")
     else:
         default_w = (
-            "models/yolo11s_thai_v2.pt"
+            "models/yolo11s_thai_v4.pt"
             if args.model_type == "detector"
             else "models/yolo11n_plate_pose_v1.pt"
         )
@@ -419,7 +420,7 @@ def main() -> None:
             opset=args.opset,
             dynamic=args.dynamic,
             half=args.half,
-            imgsz=args.imgsz,
+            imgsz=args.imgsz or (800 if args.model_type == "detector" else 640),
         )
         print(f"Exported {args.model_type} to {res.onnx_path} (Parity passed: {res.passed_parity})")
 

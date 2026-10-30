@@ -7,7 +7,7 @@ runtime:
 
 detector:
   model_path: "models/yolo11s_thai_v4.pt"
-  imgsz: 640
+  imgsz: 800
   conf_thr: 0.15
   nms_iou_thr: 0.65
   device: "cpu"

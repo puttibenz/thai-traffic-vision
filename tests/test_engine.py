@@ -231,3 +231,24 @@ def test_pipeline_engine_backend_overrides(tmp_path: Path) -> None:
     )
     assert engine.backend == "onnx_fp32"
     assert engine.device == "cpu"
+
+
+def test_pipeline_engine_default_config_contract(tmp_path: Path) -> None:
+    """Verify that default pipeline config contracts are satisfied for YOLO11s v4."""
+    import yaml
+
+    raw_cfg = yaml.safe_load(Path("configs/pipeline.yaml").read_text(encoding="utf-8"))
+    expected_det_path = str(raw_cfg.get("detector", {}).get("model_path"))
+
+    video_path = create_test_video(tmp_path / "test_contract.mp4", num_frames=2)
+    engine = PipelineEngine(
+        job_id="job-contract",
+        source_url=video_path,
+        scene_config_path="configs/scenes/scene_01_cctv.json",
+        config_path="configs/pipeline.yaml",
+        backend_override="pytorch_fp32",
+        device_override="cpu",
+    )
+    assert engine.det_imgsz == 800
+    assert engine.det_model_path == expected_det_path
+    assert engine.ocr_backend == "hybrid"
