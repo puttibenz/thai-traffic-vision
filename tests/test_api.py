@@ -48,6 +48,7 @@ def test_api_health_and_readiness() -> None:
     data = res_r.json()
     assert data["status"] == "ready"
     assert data["database"] == "connected"
+    assert data["active_job_id"] is None
 
 
 def test_api_job_lifecycle_and_concurrency_guard() -> None:
@@ -290,3 +291,43 @@ def test_api_fetch_plate_crop(tmp_path: Path) -> None:
     res3 = client.get("/v1/plates/99999/crop")
     assert res3.status_code == 404
     assert "not found" in res3.json()["detail"].lower()
+
+
+def test_api_readiness_returns_active_job_id() -> None:
+    """Test readiness check returns active_job_id during job lifecycle."""
+    app = create_app(
+        db_url="sqlite:///:memory:",
+        pipeline_config_path="configs/pipeline.yaml",
+        scenes_dir="configs/scenes",
+        engine_factory=mock_engine_factory,
+    )
+    client = TestClient(app)
+
+    # 1. Initially no active job
+    res0 = client.get("/health/ready")
+    assert res0.status_code == 200
+    assert res0.json()["active_job_id"] is None
+    assert res0.json()["active_jobs"] == 0
+
+    # 2. Start a job
+    res_post = client.post(
+        "/v1/jobs",
+        json={"source_url": "sample.mp4", "scene_id": "scene_01_cctv"},
+    )
+    assert res_post.status_code == 201
+    job_id = res_post.json()["id"]
+
+    # 3. Check readiness reports active_job_id
+    res_r = client.get("/health/ready")
+    assert res_r.status_code == 200
+    assert res_r.json()["active_job_id"] == job_id
+    assert res_r.json()["active_jobs"] == 1
+
+    # 4. Stop job and check readiness active_job_id returns to None
+    res_del = client.delete(f"/v1/jobs/{job_id}")
+    assert res_del.status_code == 200
+
+    res_r2 = client.get("/health/ready")
+    assert res_r2.status_code == 200
+    assert res_r2.json()["active_job_id"] is None
+    assert res_r2.json()["active_jobs"] == 0

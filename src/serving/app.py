@@ -92,11 +92,18 @@ def create_app(
                 detail=f"Pipeline configuration missing: {pipeline_config_path}",
             )
 
-        running_count = len([e for e in active_engines.values() if e.is_running])
+        running_ids = [jid for jid, e in active_engines.items() if e.is_running]
+        active_job_id: str | None = running_ids[0] if running_ids else None
+        if active_job_id is None:
+            active_db = get_active_running_job(session)
+            if active_db is not None:
+                active_job_id = active_db.id
+
         return {
             "status": "ready",
             "database": "connected",
-            "active_jobs": running_count,
+            "active_jobs": len(running_ids),
+            "active_job_id": active_job_id,
         }
 
     @app.post(

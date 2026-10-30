@@ -28,3 +28,6 @@ jobs:
 
       - name: Run Pytest
         run: uv run pytest
+
+      - name: Run CI Smoke Regression Gate
+        run: uv run python scripts/ci_eval_smoke.py --mode smoke

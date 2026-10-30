@@ -1,0 +1,299 @@
+{
+  "device_requested": "cuda",
+  "cuda_device_name": "NVIDIA GeForce RTX 3060",
+  "benchmarks": [
+    {
+      "backend": "pytorch_fp32",
+      "effective_device": "cuda",
+      "scene_id": "scene_01_cctv",
+      "scene_profile": "overview_cctv",
+      "warmup_frames": 15,
+      "benchmark_frames": 100,
+      "fps": 17.2,
+      "synchronous_fps": 9.07,
+      "peak_vram_mb": 554.15,
+      "stages_ms": {
+        "t_decode_ms": {
+          "mean": 4.353,
+          "p50": 4.135,
+          "p90": 5.048,
+          "p95": 5.296,
+          "p99": 7.142,
+          "min": 3.557,
+          "max": 10.136,
+          "count": 100
+        },
+        "t_detect_ms": {
+          "mean": 24.802,
+          "p50": 24.535,
+          "p90": 26.843,
+          "p95": 27.762,
+          "p99": 30.113,
+          "min": 21.513,
+          "max": 30.124,
+          "count": 100
+        },
+        "t_track_analytics_ms": {
+          "mean": 15.516,
+          "p50": 15.273,
+          "p90": 17.119,
+          "p95": 18.214,
+          "p99": 20.097,
+          "min": 12.084,
+          "max": 41.627,
+          "count": 100
+        },
+        "t_alpr_ms": {
+          "mean": 28.042,
+          "p50": 24.522,
+          "p90": 30.729,
+          "p95": 96.885,
+          "p99": 107.039,
+          "min": 15.331,
+          "max": 107.889,
+          "count": 186
+        },
+        "t_draw_privacy_ms": {
+          "mean": 13.469,
+          "p50": 13.192,
+          "p90": 14.237,
+          "p95": 14.595,
+          "p99": 17.087,
+          "min": 11.044,
+          "max": 29.396,
+          "count": 100
+        },
+        "t_frame_total_async_ms": {
+          "mean": 58.14,
+          "p50": 57.622,
+          "p90": 61.272,
+          "p95": 62.675,
+          "p99": 77.792,
+          "min": 51.001,
+          "max": 95.986,
+          "count": 100
+        }
+      }
+    },
+    {
+      "backend": "pytorch_fp16",
+      "effective_device": "cuda",
+      "scene_id": "scene_01_cctv",
+      "scene_profile": "overview_cctv",
+      "warmup_frames": 15,
+      "benchmark_frames": 100,
+      "fps": 16.91,
+      "synchronous_fps": 8.53,
+      "peak_vram_mb": 619.68,
+      "stages_ms": {
+        "t_decode_ms": {
+          "mean": 4.397,
+          "p50": 4.268,
+          "p90": 4.928,
+          "p95": 5.266,
+          "p99": 5.758,
+          "min": 3.616,
+          "max": 12.784,
+          "count": 100
+        },
+        "t_detect_ms": {
+          "mean": 25.568,
+          "p50": 23.327,
+          "p90": 33.649,
+          "p95": 36.964,
+          "p99": 47.089,
+          "min": 19.679,
+          "max": 57.553,
+          "count": 100
+        },
+        "t_track_analytics_ms": {
+          "mean": 15.229,
+          "p50": 15.153,
+          "p90": 17.675,
+          "p95": 18.749,
+          "p99": 19.914,
+          "min": 11.512,
+          "max": 20.46,
+          "count": 100
+        },
+        "t_alpr_ms": {
+          "mean": 31.769,
+          "p50": 26.527,
+          "p90": 33.474,
+          "p95": 124.908,
+          "p99": 140.867,
+          "min": 16.595,
+          "max": 213.956,
+          "count": 183
+        },
+        "t_draw_privacy_ms": {
+          "mean": 13.93,
+          "p50": 13.296,
+          "p90": 14.435,
+          "p95": 15.049,
+          "p99": 31.763,
+          "min": 11.894,
+          "max": 47.003,
+          "count": 100
+        },
+        "t_frame_total_async_ms": {
+          "mean": 59.124,
+          "p50": 56.319,
+          "p90": 69.87,
+          "p95": 75.108,
+          "p99": 88.74,
+          "min": 50.568,
+          "max": 90.794,
+          "count": 100
+        }
+      }
+    },
+    {
+      "backend": "pytorch_fp32",
+      "effective_device": "cuda",
+      "scene_id": "scene_02_gate",
+      "scene_profile": "gate_alpr",
+      "warmup_frames": 15,
+      "benchmark_frames": 100,
+      "fps": 27.24,
+      "synchronous_fps": 24.73,
+      "peak_vram_mb": 657.73,
+      "stages_ms": {
+        "t_decode_ms": {
+          "mean": 4.359,
+          "p50": 4.282,
+          "p90": 5.049,
+          "p95": 5.214,
+          "p99": 5.519,
+          "min": 3.645,
+          "max": 6.684,
+          "count": 100
+        },
+        "t_detect_ms": {
+          "mean": 21.612,
+          "p50": 21.151,
+          "p90": 24.346,
+          "p95": 24.929,
+          "p99": 26.28,
+          "min": 18.365,
+          "max": 26.845,
+          "count": 100
+        },
+        "t_track_analytics_ms": {
+          "mean": 1.214,
+          "p50": 1.137,
+          "p90": 1.657,
+          "p95": 1.759,
+          "p99": 1.979,
+          "min": 0.293,
+          "max": 2.551,
+          "count": 100
+        },
+        "t_alpr_ms": {
+          "mean": 28.59,
+          "p50": 22.144,
+          "p90": 30.537,
+          "p95": 60.371,
+          "p99": 95.333,
+          "min": 14.301,
+          "max": 104.073,
+          "count": 13
+        },
+        "t_draw_privacy_ms": {
+          "mean": 9.532,
+          "p50": 9.317,
+          "p90": 10.624,
+          "p95": 10.847,
+          "p99": 12.601,
+          "min": 8.285,
+          "max": 12.82,
+          "count": 100
+        },
+        "t_frame_total_async_ms": {
+          "mean": 36.717,
+          "p50": 36.405,
+          "p90": 39.992,
+          "p95": 40.612,
+          "p99": 41.877,
+          "min": 33.136,
+          "max": 41.933,
+          "count": 100
+        }
+      }
+    },
+    {
+      "backend": "pytorch_fp16",
+      "effective_device": "cuda",
+      "scene_id": "scene_02_gate",
+      "scene_profile": "gate_alpr",
+      "warmup_frames": 15,
+      "benchmark_frames": 100,
+      "fps": 27.32,
+      "synchronous_fps": 24.62,
+      "peak_vram_mb": 619.56,
+      "stages_ms": {
+        "t_decode_ms": {
+          "mean": 4.308,
+          "p50": 4.276,
+          "p90": 4.844,
+          "p95": 4.963,
+          "p99": 5.332,
+          "min": 3.623,
+          "max": 6.372,
+          "count": 100
+        },
+        "t_detect_ms": {
+          "mean": 21.715,
+          "p50": 21.543,
+          "p90": 24.192,
+          "p95": 25.494,
+          "p99": 26.131,
+          "min": 17.814,
+          "max": 27.751,
+          "count": 100
+        },
+        "t_track_analytics_ms": {
+          "mean": 1.183,
+          "p50": 1.071,
+          "p90": 1.699,
+          "p95": 1.873,
+          "p99": 2.056,
+          "min": 0.282,
+          "max": 2.265,
+          "count": 100
+        },
+        "t_alpr_ms": {
+          "mean": 30.903,
+          "p50": 21.911,
+          "p90": 31.838,
+          "p95": 69.613,
+          "p99": 114.001,
+          "min": 16.704,
+          "max": 125.098,
+          "count": 13
+        },
+        "t_draw_privacy_ms": {
+          "mean": 9.391,
+          "p50": 9.214,
+          "p90": 10.36,
+          "p95": 10.752,
+          "p99": 11.381,
+          "min": 8.298,
+          "max": 12.655,
+          "count": 100
+        },
+        "t_frame_total_async_ms": {
+          "mean": 36.597,
+          "p50": 36.47,
+          "p90": 39.677,
+          "p95": 40.45,
+          "p99": 41.893,
+          "min": 32.395,
+          "max": 42.65,
+          "count": 100
+        }
+      }
+    }
+  ],
+  "accuracy_parity": {}
+}
