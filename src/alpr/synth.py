@@ -133,27 +133,33 @@ def find_thai_font_path(
         if p.exists():
             return p
 
-    candidates: list[Path] = [
-        # Windows Fonts (headless fonts like Leelawadee + classic fonts like Tahoma)
+    # Candidate fonts ordered by priority (headless fonts have highest weight)
+    headless_candidates: list[Path] = [
         Path(r"C:\Windows\Fonts\leelawdb.ttf"),
         Path(r"C:\Windows\Fonts\LeelawUI.ttf"),
         Path(r"C:\Windows\Fonts\leelawad.ttf"),
+    ]
+    classic_candidates: list[Path] = [
         Path(r"C:\Windows\Fonts\tahomabd.ttf"),
         Path(r"C:\Windows\Fonts\tahoma.ttf"),
-        Path(r"C:\Windows\Fonts\cordia.ttc"),
-        Path(r"C:\Windows\Fonts\angsana.ttc"),
-        # Linux / Ubuntu Font candidates
         Path("/usr/share/fonts/truetype/thai/Garuda.ttf"),
         Path("/usr/share/fonts/truetype/tlwg/Garuda.ttf"),
         Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
     ]
 
-    available = [cand for cand in candidates if cand.exists()]
-    if not available:
+    avail_headless = [c for c in headless_candidates if c.exists()]
+    avail_classic = [c for c in classic_candidates if c.exists()]
+
+    if not avail_headless and not avail_classic:
         return None
+
     if rng is not None:
-        return rng.choice(available)
-    return available[0]
+        # 75% probability for headless font (matching real Thai plates), 25% classic
+        if avail_headless and (not avail_classic or rng.random() < 0.75):
+            return rng.choice(avail_headless)
+        return rng.choice(avail_classic)
+
+    return avail_headless[0] if avail_headless else avail_classic[0]
 
 
 def generate_random_plate_text(rng: random.Random | None = None) -> tuple[str, str]:
@@ -172,10 +178,17 @@ def generate_random_plate_text(rng: random.Random | None = None) -> tuple[str, s
     has_leading_digit = r.random() < 0.75
     leading_digit = str(r.randint(1, 9)) if has_leading_digit else ""
 
-    # Choose 2 consonants from valid 42 consonants (15% chance of doubled consonants)
-    if r.random() < 0.15:
+    # Choose 2 consonants: 15% doubled, 35% common confusion pairs, 50% uniform
+    confusion_set = (
+        "ก", "ภ", "ถ", "ธ", "ข", "ช", "ซ", "บ", "ป", "ศ", "ส", "น", "ม", "ร", "ว", "ด", "ต", "ค"
+    )
+    rnd_mode = r.random()
+    if rnd_mode < 0.15:
         c1 = r.choice(THAI_CONSONANTS)
         c2 = c1
+    elif rnd_mode < 0.50:
+        c1 = r.choice(confusion_set)
+        c2 = r.choice(confusion_set)
     else:
         c1 = r.choice(THAI_CONSONANTS)
         c2 = r.choice(THAI_CONSONANTS)
@@ -381,6 +394,7 @@ def render_synthetic_plate(
         plate_bgr,
         top_size=top_size,
         bottom_size=bottom_size,
+        horizontal_margin_ratio=0.04,
     )
 
     return SyntheticPlateSample(

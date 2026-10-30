@@ -21,6 +21,7 @@ from ultralytics import YOLO
 from src.alpr.crnn import CRNN, preprocess_plate_band
 from src.alpr.ctc import ctc_greedy_decode_with_conf
 from src.alpr.plate_detector import PlatePoseDetector
+from src.alpr.plate_format import normalize_plate_text
 from src.alpr.province import match_thai_province
 from src.alpr.synth import THAI_PLATE_CHARSET
 from src.alpr.vote import FramePlateObservation, TrackPlateVoter
@@ -237,6 +238,7 @@ class PipelineEngine:
         self.voter = TrackPlateVoter(max_history=50, sharpness_ref=500.0)
         self._plate_boxes_cache: dict[int, tuple[float, float, float, float]] = {}
         self._emitted_plates: dict[int, tuple[str, str, float]] = {}
+        self._sharpest_top_crops: dict[int, tuple[float, np.ndarray]] = {}
 
         # ALPR Detector & Recognizer initialization
         self.plate_detector: PlatePoseDetector | None = None
@@ -275,7 +277,7 @@ class PipelineEngine:
                 logger.warning("Plate detector weights not found at %s", target_plate_p)
 
             # 2. CRNN or EasyOCR loading
-            if self.ocr_backend == "crnn":
+            if self.ocr_backend in ("crnn", "hybrid"):
                 if self._backend in ("onnx_fp32", "onnx_fp16", "tensorrt"):
                     crnn_onnx_p = Path(
                         rt_cfg.get("crnn_onnx_path", "models/crnn_thai_v1.onnx")
@@ -322,7 +324,8 @@ class PipelineEngine:
                             logger.warning("Failed to load CRNN model: %s", e)
                     else:
                         logger.warning("CRNN weights not found at %s", crnn_p)
-            elif self.ocr_backend == "easyocr":
+
+            if self.ocr_backend in ("easyocr", "hybrid"):
                 try:
                     import easyocr
 
@@ -661,6 +664,7 @@ class PipelineEngine:
                 province = ""
                 prov_conf = 1.0
                 rel_plate_box: tuple[float, float, float, float] | None = None
+                rect: Any = None
 
                 if self.alpr_fn is not None:
                     res = self.alpr_fn(crop, track_id)
@@ -747,6 +751,11 @@ class PipelineEngine:
                         self._plate_boxes_cache[track_id] = rel_plate_box
 
                 if plate_text and sharpness >= self.min_plate_sh:
+                    if rect is not None and rect.top_band is not None:
+                        curr_sh, _ = self._sharpest_top_crops.get(track_id, (0.0, None))
+                        if sharpness > curr_sh:
+                            self._sharpest_top_crops[track_id] = (sharpness, rect.top_band.copy())
+
                     obs = FramePlateObservation(
                         plate_text=plate_text,
                         ocr_conf=ocr_conf,
@@ -758,6 +767,33 @@ class PipelineEngine:
                     needs_review = (vote_res.confidence < self.needs_review_conf) or (
                         not vote_res.is_valid_format
                     )
+
+                    # Smart fallback for ambiguous / low-confidence tracks in hybrid mode
+                    if (
+                        needs_review
+                        and self.ocr_backend == "hybrid"
+                        and self.easyocr_reader is not None
+                    ):
+                        _, best_crop = self._sharpest_top_crops.get(track_id, (0.0, None))
+                        if best_crop is not None:
+                            try:
+                                e_res = self.easyocr_reader.readtext(best_crop, detail=0)
+                                if e_res:
+                                    e_plate = normalize_plate_text("".join(e_res))
+                                    if len(e_plate) >= 4:
+                                        fb_obs = FramePlateObservation(
+                                            plate_text=e_plate,
+                                            ocr_conf=0.90,
+                                            sharpness=sharpness,
+                                            province=province,
+                                            province_conf=prov_conf,
+                                        )
+                                        vote_res = self.voter.add_observation(track_id, fb_obs)
+                                        needs_review = (
+                                            vote_res.confidence < self.needs_review_conf
+                                        ) or (not vote_res.is_valid_format)
+                            except Exception as ex:
+                                logger.debug("Hybrid EasyOCR fallback failed: %s", ex)
 
                     prev = self._emitted_plates.get(track_id)
                     should_emit = (

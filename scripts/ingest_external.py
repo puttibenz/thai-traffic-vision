@@ -46,6 +46,8 @@ def ingest_roboflow_dataset(
     roboflow_dir: Path,
     output_dir: Path,
     clean_output: bool = True,
+    curate_balanced: bool = True,
+    max_curated_samples: int = 1500,
 ) -> int:
     """Ingest a standard Roboflow YOLO dataset export into data/raw/external."""
     yaml_files = list(roboflow_dir.glob("*.yaml")) + list(roboflow_dir.glob("*.yml"))
@@ -79,12 +81,54 @@ def ingest_roboflow_dataset(
     out_labels.mkdir(parents=True, exist_ok=True)
     (output_dir / ".gitkeep").touch(exist_ok=True)
 
-    total_converted = 0
     img_files = [
         p for p in sorted(roboflow_dir.rglob("*")) if p.suffix.lower() in VALID_IMAGE_EXTENSIONS
     ]
 
-    for img_path in img_files:
+    selected_files = img_files
+    if curate_balanced and len(img_files) > max_curated_samples:
+        print(f"[*] Applying Targeted Curation to select up to {max_curated_samples} frames...")
+        bus_files: list[Path] = []
+        truck_files: list[Path] = []
+        other_files: list[Path] = []
+
+        for img_p in img_files:
+            lbl_p = img_p.parent.parent / "labels" / f"{img_p.stem}.txt"
+            if not lbl_p.exists():
+                lbl_p = img_p.with_suffix(".txt")
+            if not lbl_p.exists():
+                continue
+
+            raw_lines = lbl_p.read_text(encoding="utf-8").splitlines()
+            target_ids = {
+                id_mapping[int(line.split()[0])]
+                for line in raw_lines
+                if line.strip() and int(line.split()[0]) in id_mapping
+            }
+            if 4 in target_ids:  # bus (highest priority)
+                bus_files.append(img_p)
+            elif 3 in target_ids or 2 in target_ids:  # truck or pickup
+                truck_files.append(img_p)
+            elif target_ids:
+                other_files.append(img_p)
+
+        chosen: list[Path] = list(bus_files)
+        rem = max_curated_samples - len(chosen)
+        if rem > 0 and truck_files:
+            chosen.extend(truck_files[:rem])
+        rem = max_curated_samples - len(chosen)
+        if rem > 0 and other_files:
+            chosen.extend(other_files[:rem])
+
+        selected_files = chosen
+        truck_count = len(truck_files[: max(0, max_curated_samples - len(bus_files))])
+        print(
+            f"[+] Curation selected {len(selected_files)} frames "
+            f"(Bus: {len(bus_files)}, Truck/Pickup: {truck_count})"
+        )
+
+    total_converted = 0
+    for img_path in selected_files:
         lbl_path = img_path.parent.parent / "labels" / f"{img_path.stem}.txt"
         if not lbl_path.exists():
             lbl_path = img_path.with_suffix(".txt")
@@ -239,12 +283,30 @@ def main() -> None:
         default=True,
         help="Clean target output directory before ingestion (default: True)",
     )
+    parser.add_argument(
+        "--curate",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Apply targeted curation to balance minority classes (default: True)",
+    )
+    parser.add_argument(
+        "--max-curated-samples",
+        type=int,
+        default=1500,
+        help="Maximum curated samples to extract (default: 1500)",
+    )
     args = parser.parse_args()
 
     reserved = load_reserved_eval_scenes(args.config)
 
     if args.roboflow_dir and args.roboflow_dir.exists():
-        ingest_roboflow_dataset(args.roboflow_dir, args.output_dir, clean_output=args.clean)
+        ingest_roboflow_dataset(
+            args.roboflow_dir,
+            args.output_dir,
+            clean_output=args.clean,
+            curate_balanced=args.curate,
+            max_curated_samples=args.max_curated_samples,
+        )
     elif args.train_scenes_dir and args.train_scenes_dir.exists():
         extract_non_eval_train_scenes(
             args.train_scenes_dir, args.output_dir, reserved, clean_output=args.clean

@@ -170,6 +170,13 @@ class TestBandSplitting:
         assert np.mean(top) > 250.0, "Top band should be white"
         assert np.mean(bottom) < 5.0, "Bottom band should be black"
 
+    def test_split_with_horizontal_inner_margin(self) -> None:
+        """Test inner margin cropping to strip plate border."""
+        plate = np.zeros((110, 240, 3), dtype=np.uint8)
+        top, bottom = split_plate_bands(plate, horizontal_margin_ratio=0.04)
+        assert top.shape == (72, 220, 3)
+        assert bottom.shape == (42, 220, 3)
+
 
 class TestSharpnessAndBlurQualityGate:
     """Tests for compute_sharpness and is_blur functions."""

@@ -2,41 +2,41 @@
   "generated_at": "2026-10-22",
   "annotation_status": "draft_unverified_in_cvat (requires 100% manual review in CVAT before official evaluation)",
   "overall": {
-    "total_images": 719,
-    "total_boxes": 16047
+    "total_images": 1516,
+    "total_boxes": 11526
   },
   "splits": {
     "train": {
-      "num_images": 239,
-      "total_boxes": 10755,
+      "num_images": 1036,
+      "total_boxes": 6234,
       "class_counts": {
-        "car": 7632,
-        "motorcycle": 1094,
-        "pickup": 1021,
-        "truck": 816,
-        "bus": 192
+        "car": 2484,
+        "motorcycle": 977,
+        "pickup": 1242,
+        "truck": 1076,
+        "bus": 455
       },
       "class_percentages": {
-        "car": 70.96,
-        "motorcycle": 10.17,
-        "pickup": 9.49,
-        "truck": 7.59,
-        "bus": 1.79
+        "car": 39.85,
+        "motorcycle": 15.67,
+        "pickup": 19.92,
+        "truck": 17.26,
+        "bus": 7.3
       },
       "box_sizes": {
-        "small": 8784,
-        "medium": 1783,
-        "large": 188
+        "small": 1051,
+        "medium": 2577,
+        "large": 2606
       },
       "box_size_percentages": {
-        "small": 81.67,
-        "medium": 16.58,
-        "large": 1.75
+        "small": 16.86,
+        "medium": 41.34,
+        "large": 41.8
       },
       "scenes": [
         "ext_roboflow"
       ],
-      "dropped_duplicates": 47
+      "dropped_duplicates": 3361
     },
     "dev": {
       "num_images": 240,
