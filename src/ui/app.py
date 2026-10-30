@@ -26,6 +26,12 @@ def get_api_urls() -> tuple[str, str]:
     return internal_api_url, public_api_url
 
 
+@st.cache_resource
+def get_http_client() -> httpx.Client:
+    """Return a cached singleton httpx.Client instance across Streamlit reruns."""
+    return httpx.Client(timeout=5.0)
+
+
 def api_get_ready(client: httpx.Client, base_url: str) -> dict[str, Any] | None:
     """Fetch GET /health/ready; return None on network/HTTP error."""
     try:
@@ -230,7 +236,7 @@ def render_dashboard() -> None:
     )
 
     internal_url, public_url = get_api_urls()
-    client = httpx.Client()
+    client = get_http_client()
 
     # Session State Initialization
     if "active_job_id" not in st.session_state:

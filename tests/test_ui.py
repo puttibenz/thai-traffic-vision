@@ -22,6 +22,7 @@ from src.ui.app import (
     build_mjpeg_html,
     compute_summary_metrics,
     get_api_urls,
+    get_http_client,
 )
 
 
@@ -235,3 +236,115 @@ def test_ui_module_has_no_heavy_ml_imports() -> None:
 
     intersect = imported_names.intersection(forbidden_modules)
     assert not intersect, f"src/ui/app.py contains forbidden heavy ML imports: {intersect}"
+
+
+def test_get_http_client_singleton() -> None:
+    """Verify that get_http_client returns the same cached instance across invocations."""
+    c1 = get_http_client()
+    c2 = get_http_client()
+    assert c1 is c2, "get_http_client must return a cached singleton instance"
+
+
+def test_apptest_backend_offline_shows_error() -> None:
+    """Verify AppTest catches backend offline scenario and displays error message."""
+    from streamlit.testing.v1 import AppTest
+
+    app_path = Path(__file__).parent.parent / "src" / "ui" / "app.py"
+    at = AppTest.from_file(str(app_path))
+    at.run(timeout=5)
+
+    assert len(at.error) >= 1
+    assert "Cannot connect to Backend API" in at.error[0].value
+
+
+def test_apptest_backend_online_renders_dashboard(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify AppTest renders dashboard components when backend is reachable."""
+    from streamlit.testing.v1 import AppTest
+
+    def mock_get(self: httpx.Client, url: Any, **kwargs: Any) -> httpx.Response:
+        url_str = str(url)
+        if "health/ready" in url_str:
+            return httpx.Response(
+                200, json={"status": "ready", "active_jobs": 0, "active_job_id": None}
+            )
+        if "events" in url_str:
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "event_type": "crossing",
+                        "class_name": "car",
+                        "timestamp": 10.0,
+                        "speed_kmh": 45.0,
+                    }
+                ],
+            )
+        if "plates" in url_str and "crop" in url_str:
+            return httpx.Response(
+                200, content=b"\xff\xd8fakejpeg", headers={"content-type": "image/jpeg"}
+            )
+        if "plates" in url_str:
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "id": 1,
+                        "plate_text": "1กข1234",
+                        "display_text": "1กข1234",
+                        "confidence": 0.95,
+                        "needs_review": False,
+                        "province": "กรุงเทพมหานคร",
+                        "timestamp": 10.0,
+                        "track_id": 1,
+                        "is_valid_format": True,
+                    }
+                ],
+            )
+        return httpx.Response(404, json={"detail": "not found"})
+
+    monkeypatch.setattr(httpx.Client, "get", mock_get)
+
+    app_path = Path(__file__).parent.parent / "src" / "ui" / "app.py"
+    at = AppTest.from_file(str(app_path))
+    at.run(timeout=5)
+
+    assert len(at.error) == 0, f"Unexpected errors: {[e.value for e in at.error]}"
+    assert len(at.sidebar.selectbox) >= 1
+    assert len(at.sidebar.toggle) >= 1
+    assert len(at.button) >= 2  # Start Job, Stop Job
+
+
+def test_apptest_user_interaction_state(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify user selection on sidebar controls modifies session state appropriately."""
+    from streamlit.testing.v1 import AppTest
+
+    def mock_get(self: httpx.Client, url: Any, **kwargs: Any) -> httpx.Response:
+        url_str = str(url)
+        if "health/ready" in url_str:
+            return httpx.Response(
+                200, json={"status": "ready", "active_jobs": 0, "active_job_id": None}
+            )
+        return httpx.Response(200, json=[])
+
+    monkeypatch.setattr(httpx.Client, "get", mock_get)
+
+    app_path = Path(__file__).parent.parent / "src" / "ui" / "app.py"
+    at = AppTest.from_file(str(app_path))
+    at.run(timeout=5)
+
+    # Change scene selectbox
+    at.sidebar.selectbox[0].select("scene_02_gate").run()
+    assert at.session_state["scene_id"] == "scene_02_gate"
+
+    # Toggle privacy blur
+    at.sidebar.toggle[0].set_value(False).run()
+    assert at.session_state["privacy_mode"] is False
+
+
+def test_preview_runner_headless_check() -> None:
+    """Verify scripts/run_ui_preview.py --headless-check executes successfully."""
+    from scripts.run_ui_preview import run_headless_check
+
+    assert run_headless_check() == 0
+
+
