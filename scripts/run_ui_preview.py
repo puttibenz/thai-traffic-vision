@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
+import socket
 import subprocess
 import sys
 import threading
@@ -174,6 +176,20 @@ def create_preview_mock_api() -> FastAPI:
     return app
 
 
+def find_free_port(preferred: int) -> int:
+    """Find preferred port if free, otherwise find the next available port."""
+    for p in range(preferred, preferred + 50):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind(("127.0.0.1", p))
+                return p
+            except OSError:
+                continue
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("", 0))
+        return s.getsockname()[1]
+
+
 def run_headless_check() -> int:
     """Execute automated headless sanity check using AppTest on the mock environment."""
     from pathlib import Path
@@ -218,35 +234,56 @@ def main(argv: list[str] | None = None) -> int:
     if args.headless_check:
         return run_headless_check()
 
+    api_port = find_free_port(args.api_port)
+    ui_port = find_free_port(args.ui_port)
+    if api_port != args.api_port:
+        logger.warning(
+            "Port %d is occupied (e.g. by MySQL/Service); auto-switched to free port %d for API",
+            args.api_port,
+            api_port,
+        )
+    if ui_port != args.ui_port:
+        logger.warning(
+            "Port %d is occupied; auto-switched to free port %d for Streamlit",
+            args.ui_port,
+            ui_port,
+        )
+
     # 1. Start background mock FastAPI
     app = create_preview_mock_api()
     server_config = uvicorn.Config(
         app=app,
         host="127.0.0.1",
-        port=args.api_port,
+        port=api_port,
         log_level="warning",
     )
     server = uvicorn.Server(server_config)
 
     api_thread = threading.Thread(target=server.run, daemon=True)
     api_thread.start()
-    logger.info("Preview API Mock Server started at http://127.0.0.1:%d", args.api_port)
+    logger.info("Preview API Mock Server started at http://127.0.0.1:%d", api_port)
     time.sleep(1.0)
 
-    # 2. Launch Streamlit
+    # 2. Launch Streamlit with dynamically injected API URL
+    env = {
+        **os.environ,
+        "INTERNAL_API_URL": f"http://127.0.0.1:{api_port}",
+        "PUBLIC_API_URL": f"http://127.0.0.1:{api_port}",
+        "API_BASE_URL": f"http://127.0.0.1:{api_port}",
+    }
     cmd = [
         sys.executable,
         "-m",
         "streamlit",
         "run",
         "src/ui/app.py",
-        f"--server.port={args.ui_port}",
+        f"--server.port={ui_port}",
         "--server.headless=false",
     ]
     logger.info("Launching Streamlit dashboard: %s", " ".join(cmd))
     logger.info("Press Ctrl+C to terminate preview.")
     try:
-        proc = subprocess.run(cmd)
+        proc = subprocess.run(cmd, env=env)
         return proc.returncode
     except KeyboardInterrupt:
         logger.info("Preview stopped by user.")
