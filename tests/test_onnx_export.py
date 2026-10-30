@@ -116,6 +116,9 @@ def test_export_crnn_invalid_shape_raises(tmp_path: Path) -> None:
 def test_smoke_real_path_all_models(tmp_path: Path) -> None:
     """Test real models export without mocks when weights are present."""
     crnn_weights = Path("models/crnn_thai_v1.pt")
+    det_weights = Path("models/yolo11s_thai_v4.pt")
+    if not crnn_weights.exists() and not det_weights.exists():
+        pytest.skip("Weights not present on disk for real export smoke test.")
     if crnn_weights.exists():
         crnn_out = tmp_path / "crnn_thai_v1.onnx"
         res_crnn = export_crnn_to_onnx(
@@ -128,16 +131,17 @@ def test_smoke_real_path_all_models(tmp_path: Path) -> None:
         assert res_crnn.onnx_path.stat().st_size > 100_000
         assert res_crnn.passed_parity is True
 
-    det_weights = Path("models/yolo11s_thai_v2.pt")
+    det_weights = Path("models/yolo11s_thai_v4.pt")
     if det_weights.exists():
-        det_out = tmp_path / "yolo11s_thai_v2.onnx"
+        det_out = tmp_path / "yolo11s_thai_v4.onnx"
         res_det = export_yolo_to_onnx(
             model_type="detector",
             weights_path=det_weights,
             output_path=det_out,
-            dynamic=False,
+            dynamic=True,
             half=False,
-            imgsz=640,
+            imgsz=800,
         )
         assert res_det.onnx_path.exists()
         assert res_det.onnx_path.stat().st_size > 100_000
+        assert res_det.passed_parity is True
