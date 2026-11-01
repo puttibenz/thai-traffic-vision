@@ -151,6 +151,106 @@ def api_fetch_plate_crop_bytes(
         return None
 
 
+def api_fetch_telemetry(
+    client: httpx.Client,
+    base_url: str,
+    job_id: str | None = None,
+    limit: int = 100,
+) -> list[dict[str, Any]]:
+    """GET /v1/telemetry/recent. Return list of trace dicts or empty list on failure."""
+    try:
+        params: dict[str, Any] = {"limit": limit}
+        if job_id is not None:
+            params["job_id"] = job_id
+        res = client.get(f"{base_url}/v1/telemetry/recent", params=params, timeout=5.0)
+        if res.status_code == 200:
+            return res.json()
+        return []
+    except Exception:
+        return []
+
+
+def compute_telemetry_health_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Compute aggregate latency, throughput, and queue depth health metrics from traces."""
+    if not records:
+        return {
+            "mean_fps": 0.0,
+            "mean_total_ms": 0.0,
+            "p95_total_ms": 0.0,
+            "mean_reader_q": 0.0,
+            "mean_alpr_q": 0.0,
+            "total_dropped_frames": 0,
+            "stage_means_ms": {},
+        }
+
+    fps_vals = [float(r.get("fps", 0.0)) for r in records if float(r.get("fps", 0.0)) > 0.0]
+    totals = [
+        float(r.get("stage_durations", {}).get("total_ms", 0.0))
+        for r in records
+        if float(r.get("stage_durations", {}).get("total_ms", 0.0)) > 0.0
+    ]
+    rq_vals = [int(r.get("reader_queue_depth", 0)) for r in records]
+    aq_vals = [int(r.get("alpr_queue_depth", 0)) for r in records]
+    dropped_vals = [int(r.get("dropped_frames", 0)) for r in records]
+
+    stage_keys = ("decode_ms", "detect_ms", "track_analytics_ms", "alpr_ms", "blur_ms")
+    stage_means: dict[str, float] = {}
+    for sk in stage_keys:
+        svs = [
+            float(r.get("stage_durations", {}).get(sk, 0.0))
+            for r in records
+            if sk in r.get("stage_durations", {})
+        ]
+        stage_means[sk] = float(round(float(np.mean(svs)), 2)) if svs else 0.0
+
+    mean_fps = float(round(float(np.mean(fps_vals)), 2)) if fps_vals else 0.0
+    mean_total = float(round(float(np.mean(totals)), 2)) if totals else 0.0
+    p95_total = float(round(float(np.percentile(totals, 95)), 2)) if totals else 0.0
+
+    return {
+        "mean_fps": mean_fps,
+        "mean_total_ms": mean_total,
+        "p95_total_ms": p95_total,
+        "mean_reader_q": float(round(float(np.mean(rq_vals)), 2)) if rq_vals else 0.0,
+        "mean_alpr_q": float(round(float(np.mean(aq_vals)), 2)) if aq_vals else 0.0,
+        "total_dropped_frames": max(dropped_vals) if dropped_vals else 0,
+        "stage_means_ms": stage_means,
+    }
+
+
+def format_stage_latency_dataframe(records: list[dict[str, Any]]) -> pd.DataFrame:
+    """Transform telemetry records into a pandas DataFrame suitable for chart visualization."""
+    cols = [
+        "frame_idx",
+        "decode_ms",
+        "detect_ms",
+        "track_analytics_ms",
+        "alpr_ms",
+        "blur_ms",
+        "total_ms",
+        "fps",
+    ]
+    if not records:
+        return pd.DataFrame(columns=cols)
+
+    rows: list[dict[str, Any]] = []
+    for r in records:
+        sd = r.get("stage_durations", {})
+        rows.append(
+            {
+                "frame_idx": int(r.get("frame_idx", 0)),
+                "decode_ms": float(sd.get("decode_ms", 0.0)),
+                "detect_ms": float(sd.get("detect_ms", 0.0)),
+                "track_analytics_ms": float(sd.get("track_analytics_ms", 0.0)),
+                "alpr_ms": float(sd.get("alpr_ms", 0.0)),
+                "blur_ms": float(sd.get("blur_ms", 0.0)),
+                "total_ms": float(sd.get("total_ms", 0.0)),
+                "fps": float(r.get("fps", 0.0)),
+            }
+        )
+    return pd.DataFrame(rows, columns=cols)
+
+
 def bgr_to_rgb(image_bgr: np.ndarray) -> np.ndarray:
     """Convert BGR uint8 image (H, W, 3) to RGB uint8 (H, W, 3) via pure NumPy."""
     if (
@@ -319,105 +419,149 @@ def render_dashboard() -> None:
         if st.button("Refresh Now", use_container_width=True):
             st.rerun()
 
-    # 3. Main Header & KPI Cards
+    # 3. Main Header & Tabs
     st.title("🚦 ThaiTraffic Vision Analytics Dashboard")
     active_id = st.session_state["active_job_id"]
 
-    events = api_fetch_events(client, internal_url, job_id=active_id, limit=300)
-    plates = api_fetch_plates(client, internal_url, job_id=active_id, limit=20)
-    kpis = compute_summary_metrics(events, plates)
+    tab_live, tab_health = st.tabs(["🎥 Live Analytics", "📈 System Health & Observability"])
 
-    m1, m2, m3, m4, m5 = st.columns(5)
-    m1.metric("Vehicles Counted", kpis["total_crossings"])
-    m2.metric("Avg Speed (km/h)", kpis["avg_speed_kmh"])
-    m3.metric("Stationary Alerts", kpis["total_stops"])
-    m4.metric("Plates Read", kpis["total_plates"])
-    m5.metric("Needs Review", kpis["needs_review_count"], delta_color="inverse")
+    with tab_live:
+        events = api_fetch_events(client, internal_url, job_id=active_id, limit=300)
+        plates = api_fetch_plates(client, internal_url, job_id=active_id, limit=20)
+        kpis = compute_summary_metrics(events, plates)
 
-    st.divider()
+        m1, m2, m3, m4, m5 = st.columns(5)
+        m1.metric("Vehicles Counted", kpis["total_crossings"])
+        m2.metric("Avg Speed (km/h)", kpis["avg_speed_kmh"])
+        m3.metric("Stationary Alerts", kpis["total_stops"])
+        m4.metric("Plates Read", kpis["total_plates"])
+        m5.metric("Needs Review", kpis["needs_review_count"], delta_color="inverse")
 
-    # 4. Middle Section: Live Stream & Analytics Chart
-    col_left, col_right = st.columns([3, 2])
-    with col_left:
-        st.subheader("📹 Live Video Stream & Annotations")
-        if active_id:
-            st.markdown(build_mjpeg_html(public_url, active_id), unsafe_allow_html=True)
-            st.caption(f"Streaming from Job: `{active_id}` | Privacy Blur: `{privacy_mode}`")
-        else:
-            st.info(
-                "No active video analytics job. Select a scene profile and click **Start Job**."
+        st.divider()
+
+        # 4. Middle Section: Live Stream & Analytics Chart
+        col_left, col_right = st.columns([3, 2])
+        with col_left:
+            st.subheader("📹 Live Video Stream & Annotations")
+            if active_id:
+                st.markdown(build_mjpeg_html(public_url, active_id), unsafe_allow_html=True)
+                st.caption(f"Streaming from Job: `{active_id}` | Privacy Blur: `{privacy_mode}`")
+            else:
+                st.info(
+                    "No active video analytics job. Select a scene profile and click **Start Job**."
+                )
+
+        with col_right:
+            st.subheader("📊 5-Min Rolling Counts by Class")
+            bucket_data = aggregate_crossing_counts_by_bucket(
+                events, bucket_sec=10.0, window_sec=300.0
             )
+            if bucket_data:
+                df_chart = pd.DataFrame.from_dict(bucket_data, orient="index")
+                df_chart.index.name = "Time (s)"
+                st.bar_chart(df_chart, height=260)
+            else:
+                st.caption("No vehicle crossing events in the last 5 minutes.")
 
-    with col_right:
-        st.subheader("📊 5-Min Rolling Counts by Class")
-        bucket_data = aggregate_crossing_counts_by_bucket(events, bucket_sec=10.0, window_sec=300.0)
-        if bucket_data:
-            df_chart = pd.DataFrame.from_dict(bucket_data, orient="index")
-            df_chart.index.name = "Time (s)"
-            st.bar_chart(df_chart, height=260)
+            st.subheader("🚨 Zone Dwell & Stop Alerts")
+            stop_events = [ev for ev in events if ev.get("event_type") == "stop"][:5]
+            if stop_events:
+                df_stops = pd.DataFrame(stop_events)[
+                    ["track_id", "zone_id", "class_name", "timestamp"]
+                ]
+                st.dataframe(df_stops, use_container_width=True, hide_index=True)
+            else:
+                st.caption("No vehicles stopped in designated zones.")
+
+        st.divider()
+
+        # 5. Bottom Section: License Plate Review Table & Crops
+        st.subheader("🔍 License Plate Recognition (ALPR) & Crop Verification")
+        f1, f2, f3 = st.columns([2, 2, 2])
+        with f1:
+            search_q = st.text_input("Search Plate Number", placeholder="e.g. 3กธ5415")
+        with f2:
+            search_prov = st.text_input("Province Filter", placeholder="e.g. กรุงเทพมหานคร")
+        with f3:
+            filter_review = st.checkbox("Show Only 'Needs Review'", value=False)
+
+        filtered_plates = api_fetch_plates(
+            client,
+            internal_url,
+            job_id=active_id,
+            q=search_q if search_q else None,
+            province=search_prov if search_prov else None,
+            needs_review=True if filter_review else None,
+            limit=20,
+        )
+
+        if filtered_plates:
+            # Display plates table in cards or rows with thumbnail
+            for p in filtered_plates:
+                p_id = p["id"]
+                p_text = p.get("display_text", p.get("plate_text", ""))
+                p_prov = p.get("province", "—")
+                p_conf = p.get("confidence", 0.0)
+                p_rev = p.get("needs_review", False)
+                p_ts = p.get("timestamp", 0.0)
+
+                c_info, c_crop = st.columns([3, 1])
+                with c_info:
+                    badge = "⚠️ Needs Review" if p_rev else "✅ Verified"
+                    st.markdown(
+                        f"**Plate:** `{p_text}` | **Prov:** {p_prov} | "
+                        f"**Conf:** {p_conf:.2f} | **Status:** {badge}"
+                    )
+                    st.caption(
+                        f"Track #{p.get('track_id')} at t={p_ts:.1f}s | "
+                        f"Valid Format: {p.get('is_valid_format')}"
+                    )
+                with c_crop:
+                    crop_bytes = api_fetch_plate_crop_bytes(client, internal_url, p_id)
+                    if crop_bytes:
+                        st.image(crop_bytes, width=160)
+                    else:
+                        st.caption("No crop available")
+                st.markdown("---")
         else:
-            st.caption("No vehicle crossing events in the last 5 minutes.")
+            st.info("No license plate recognition records found.")
 
-        st.subheader("🚨 Zone Dwell & Stop Alerts")
-        stop_events = [ev for ev in events if ev.get("event_type") == "stop"][:5]
-        if stop_events:
-            df_stops = pd.DataFrame(stop_events)[["track_id", "zone_id", "class_name", "timestamp"]]
-            st.dataframe(df_stops, use_container_width=True, hide_index=True)
+    with tab_health:
+        st.subheader("📈 Real-Time Engine Observability & Latency Breakdown")
+        tel_records = api_fetch_telemetry(client, internal_url, job_id=active_id, limit=100)
+        tel_health = compute_telemetry_health_summary(tel_records)
+        df_latency = format_stage_latency_dataframe(tel_records)
+
+        h1, h2, h3, h4 = st.columns(4)
+        h1.metric("Mean Pipeline FPS", f"{tel_health['mean_fps']:.1f}")
+        h2.metric("Mean Frame Latency", f"{tel_health['mean_total_ms']:.1f} ms")
+        h3.metric("P95 Frame Latency", f"{tel_health['p95_total_ms']:.1f} ms")
+        h4.metric("Dropped Frames", tel_health["total_dropped_frames"], delta_color="inverse")
+
+        st.divider()
+        st.subheader("⏱️ Stage Latency Breakdown (ms)")
+        if not df_latency.empty:
+            st.line_chart(
+                df_latency.set_index("frame_idx")[
+                    ["decode_ms", "detect_ms", "track_analytics_ms", "alpr_ms", "blur_ms"]
+                ],
+                height=280,
+            )
         else:
-            st.caption("No vehicles stopped in designated zones.")
+            st.caption("No telemetry trace records available yet.")
 
-    st.divider()
+        st.divider()
+        q1, q2 = st.columns(2)
+        with q1:
+            st.metric("Mean Reader Queue Depth", f"{tel_health['mean_reader_q']:.1f}")
+        with q2:
+            st.metric("Mean ALPR Worker Queue Depth", f"{tel_health['mean_alpr_q']:.1f}")
 
-    # 5. Bottom Section: License Plate Review Table & Crops
-    st.subheader("🔍 License Plate Recognition (ALPR) & Crop Verification")
-    f1, f2, f3 = st.columns([2, 2, 2])
-    with f1:
-        search_q = st.text_input("Search Plate Number", placeholder="e.g. 3กธ5415")
-    with f2:
-        search_prov = st.text_input("Province Filter", placeholder="e.g. กรุงเทพมหานคร")
-    with f3:
-        filter_review = st.checkbox("Show Only 'Needs Review'", value=False)
-
-    filtered_plates = api_fetch_plates(
-        client,
-        internal_url,
-        job_id=active_id,
-        q=search_q if search_q else None,
-        province=search_prov if search_prov else None,
-        needs_review=True if filter_review else None,
-        limit=20,
-    )
-
-    if filtered_plates:
-        # Display plates table in cards or rows with thumbnail
-        for p in filtered_plates:
-            p_id = p["id"]
-            p_text = p.get("display_text", p.get("plate_text", ""))
-            p_prov = p.get("province", "—")
-            p_conf = p.get("confidence", 0.0)
-            p_rev = p.get("needs_review", False)
-            p_ts = p.get("timestamp", 0.0)
-
-            c_info, c_crop = st.columns([3, 1])
-            with c_info:
-                badge = "⚠️ Needs Review" if p_rev else "✅ Verified"
-                st.markdown(
-                    f"**Plate:** `{p_text}` | **Prov:** {p_prov} | "
-                    f"**Conf:** {p_conf:.2f} | **Status:** {badge}"
-                )
-                st.caption(
-                    f"Track #{p.get('track_id')} at t={p_ts:.1f}s | "
-                    f"Valid Format: {p.get('is_valid_format')}"
-                )
-            with c_crop:
-                crop_bytes = api_fetch_plate_crop_bytes(client, internal_url, p_id)
-                if crop_bytes:
-                    st.image(crop_bytes, width=160)
-                else:
-                    st.caption("No crop available")
-            st.markdown("---")
-    else:
-        st.info("No license plate recognition records found.")
+        st.subheader("📋 Recent Frame Traces")
+        if not df_latency.empty:
+            st.dataframe(df_latency.tail(20), use_container_width=True, hide_index=True)
+        else:
+            st.info("No frame trace records collected.")
 
     if auto_refresh and active_id:
         import time
