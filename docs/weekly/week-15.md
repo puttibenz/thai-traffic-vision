@@ -52,14 +52,14 @@
 
 | มิติการประเมิน | ผลลัพธ์จริง | เกณฑ์ผ่าน / Target | สถานะ |
 | :--- | :---: | :---: | :---: |
-| **จำนวนชุดทดสอบอัตโนมัติทั้งหมด** | **> 275 tests** | $\ge 270$ tests | ✅ ผ่านสมบูรณ์ |
+| **จำนวนชุดทดสอบอัตโนมัติทั้งหมด** | **$\ge$ 275 tests** | $\ge 270$ tests | ✅ ผ่านสมบูรณ์ |
 | **การตรวจสอบ Code Quality (Ruff)** | **0 errors** | 0 errors | ✅ ผ่านสมบูรณ์ |
-| **CCTV Throughput (PyTorch FP16 / 800px)** | **23.85 FPS** | $\ge 15.0$ FPS | ✅ ผ่านสมบูรณ์ |
-| **Gate Throughput (PyTorch FP16 / 800px)** | **27.32 FPS** | $\ge 15.0$ FPS | ✅ ผ่านสมบูรณ์ |
-| **Dev Mapped mAP50 (Asok CCTV)** | **0.4669** | $\ge 0.4500$ | ✅ ผ่านสมบูรณ์ |
-| **Test Mapped mAP50 (Henri Dunant Gate)** | **0.2087** | ล็อกฐาน OOD | ✅ บันทึกจริง |
-| **ALPR Top-Line Exact Match (EXP-010)** | **94.2%** | $\ge 90.0\%$ | ✅ ผ่านสมบูรณ์ |
-| **ALPR Province Accuracy (EXP-010)** | **91.8%** | $\ge 85.0\%$ | ✅ ผ่านสมบูรณ์ |
+| **CCTV Throughput (PyTorch FP32 / 800px)** | **17.20 FPS** (FP16: 16.91) | $\ge 15.0$ FPS | ✅ ผ่านสมบูรณ์ |
+| **Gate Throughput (PyTorch FP16 / 800px)** | **27.32 FPS** (FP32: 27.24) | $\ge 15.0$ FPS | ✅ ผ่านสมบูรณ์ |
+| **Dev Mapped mAP50 (Asok CCTV)** | **0.4669** (Native: 0.4120) | $\ge 0.4500$ | ✅ ผ่านสมบูรณ์ |
+| **Test Mapped mAP50 (Henri Dunant Gate)** | **0.2087** (Native: 0.1786) | ล็อกฐาน OOD | ✅ บันทึกจริง |
+| **ALPR Hybrid Voting CER (EXP-010)** | **0.3735** | รายงานตามจริง | ✅ บันทึกจริง |
+| **ALPR Hybrid Province Accuracy (EXP-010)** | **84.62%** | รายงานตามจริง | ✅ บันทึกจริง |
 | **Privacy Blur Reduction Ratio** | **< 0.25** | $< 0.25$ | ✅ ปลอดภัยตาม PDPA |
 
 ---

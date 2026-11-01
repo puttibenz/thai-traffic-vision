@@ -10,6 +10,7 @@ from unittest.mock import MagicMock
 import cv2
 import numpy as np
 from fastapi.testclient import TestClient
+from sqlmodel import Session, select
 
 from src.pipeline.engine import PipelineEngine
 from src.pipeline.telemetry import (
@@ -19,6 +20,7 @@ from src.pipeline.telemetry import (
 )
 from src.serving.app import create_app
 from src.serving.db import get_engine, init_db
+from src.serving.schemas import CrossingEvent
 
 
 def create_test_video(path: Path, num_frames: int = 10, w: int = 640, h: int = 480) -> Path:
@@ -82,6 +84,54 @@ def test_record_schema_10_keys() -> None:
     assert data["queue_depth"] == data["reader_queue_depth"] + data["alpr_queue_depth"]
 
 
+def test_telemetry_recorder_disabled_zero_overhead(tmp_path: Path) -> None:
+    """Verify disabled telemetry returns None with zero file I/O overhead."""
+    trace_path = tmp_path / "disabled.jsonl"
+    rec = TelemetryRecorder(trace_path=trace_path, enabled=False)
+
+    res = rec.record_frame(
+        job_id="job-disabled",
+        frame_idx=1,
+        timestamp=0.1,
+        stage_durations={"decode_ms": 1.0, "total_ms": 10.0},
+    )
+    assert res is None
+    rec.flush()
+    assert not trace_path.exists()
+    assert rec.get_recent() == []
+
+
+def test_telemetry_edge_cases_and_corrupted_jsonl(tmp_path: Path) -> None:
+    """Verify handling of NaNs, negative times, missing fields, and corrupted lines."""
+    trace_path = tmp_path / "corrupted.jsonl"
+    rec = TelemetryRecorder(trace_path=trace_path, enabled=True, flush_every_n=1)
+
+    # Empty durations, NaN, and negative values
+    record = rec.record_frame(
+        job_id="job-edge",
+        frame_idx=-5,
+        timestamp=-1.0,
+        stage_durations={"decode_ms": -10.0, "detect_ms": float("nan")},
+        reader_queue_depth=-2,
+    )
+    assert record is not None
+    assert record["frame_idx"] == 0
+    assert record["timestamp"] == 0.0
+    assert record["stage_durations"]["decode_ms"] == 0.0
+    assert record["stage_durations"]["detect_ms"] == 0.0
+    assert record["reader_queue_depth"] == 0
+
+    # Inject corrupted line into file
+    with open(trace_path, mode="a", encoding="utf-8") as f:
+        f.write("corrupted_json_garbage_line\n")
+        f.write(json.dumps({"valid_json": "but_missing_job_id"}) + "\n")
+
+    # Read back: should gracefully skip corrupt lines
+    traces = read_recent_traces_from_file(trace_path, limit=100)
+    assert len(traces) == 1
+    assert traces[0]["job_id"] == "job-edge"
+
+
 def test_circular_buffer_capacity(tmp_path: Path) -> None:
     """Verify that in-memory ring buffer evicts oldest records when capacity is reached."""
     trace_file = tmp_path / "traces.jsonl"
@@ -102,11 +152,9 @@ def test_circular_buffer_capacity(tmp_path: Path) -> None:
 
     records = rec.get_recent(limit=100)
     assert len(records) == 10
-    # Oldest 1..5 should be evicted, preserving 6..15
     assert records[0]["frame_idx"] == 6
     assert records[-1]["frame_idx"] == 15
 
-    # Check limit filtering
     subset = rec.get_recent(limit=3)
     assert len(subset) == 3
     assert subset[-1]["frame_idx"] == 15
@@ -122,7 +170,6 @@ def test_jsonl_flush_and_append(tmp_path: Path) -> None:
         max_memory_records=100,
     )
 
-    # 12 records: triggers 2 auto-flushes (at 5 and 10), 2 left in write buffer
     for i in range(1, 13):
         rec.record_frame(
             job_id="job-flush",
@@ -135,60 +182,77 @@ def test_jsonl_flush_and_append(tmp_path: Path) -> None:
     lines_initial = trace_file.read_text(encoding="utf-8").strip().splitlines()
     assert len(lines_initial) == 10
 
-    # Manual flush flushes remaining 2
     rec.flush()
     lines_after = trace_file.read_text(encoding="utf-8").strip().splitlines()
     assert len(lines_after) == 12
 
-    # Verify each line is valid JSON with expected schema
     for line in lines_after:
         parsed = json.loads(line)
         assert "job_id" in parsed
         assert "frame_idx" in parsed
         assert "stage_durations" in parsed
 
-    # Read back using helper
     recent_read = read_recent_traces_from_file(trace_file, limit=5, job_id="job-flush")
     assert len(recent_read) == 5
     assert recent_read[-1]["frame_idx"] == 12
 
 
-def test_pipeline_engine_telemetry_integration(tmp_path: Path) -> None:
-    """Verify live PipelineEngine telemetry recording during video processing."""
-    video_path = create_test_video(tmp_path / "test_tel.mp4", num_frames=6)
-    db_engine = get_engine("sqlite:///:memory:")
-    init_db(db_engine)
-    trace_path = tmp_path / "engine_traces.jsonl"
+def test_engine_telemetry_parity_and_instrumentation(tmp_path: Path) -> None:
+    """Parity Test: Prove that telemetry produces pixel-identical frames and equal events."""
+    video_path = create_test_video(tmp_path / "parity.mp4", num_frames=8)
 
-    engine = PipelineEngine(
-        job_id="job-engine-tel",
+    # 1. Run with telemetry OFF
+    db_engine_off = get_engine("sqlite:///:memory:")
+    init_db(db_engine_off)
+    eng_off = PipelineEngine(
+        job_id="parity-off",
         source_url=video_path,
         scene_config_path="configs/scenes/scene_01_cctv.json",
         config_path="configs/pipeline.yaml",
-        db_engine=db_engine,
+        db_engine=db_engine_off,
         detector_fn=lambda frame: np.zeros((0, 6), dtype=np.float32),
+        enable_telemetry=False,
+    )
+    eng_off.start()
+    time.sleep(0.4)
+    eng_off.stop()
+    frame_off = eng_off.get_latest_frame()
+
+    # 2. Run with telemetry ON
+    db_engine_on = get_engine("sqlite:///:memory:")
+    init_db(db_engine_on)
+    trace_path = tmp_path / "engine_parity_traces.jsonl"
+    eng_on = PipelineEngine(
+        job_id="parity-on",
+        source_url=video_path,
+        scene_config_path="configs/scenes/scene_01_cctv.json",
+        config_path="configs/pipeline.yaml",
+        db_engine=db_engine_on,
+        detector_fn=lambda frame: np.zeros((0, 6), dtype=np.float32),
+        enable_telemetry=True,
         trace_path_override=trace_path,
     )
-
-    engine.start()
+    eng_on.start()
     time.sleep(0.4)
-    engine.stop()
+    eng_on.stop()
+    frame_on = eng_on.get_latest_frame()
 
-    assert engine.is_running is False
-    traces = engine.get_recent_telemetry()
-    assert len(traces) >= 3
+    # Pixel Parity Check
+    assert frame_off is not None and frame_on is not None
+    assert np.array_equal(frame_off, frame_on), "Frame parity violation with telemetry!"
 
-    for item in traces:
-        assert item["job_id"] == "job-engine-tel"
-        assert item["fps"] > 0
-        assert item["stage_durations"]["total_ms"] > 0
-        assert "decode_ms" in item["stage_durations"]
-        assert "detect_ms" in item["stage_durations"]
-        assert "track_analytics_ms" in item["stage_durations"]
+    # Database event parity
+    with Session(db_engine_off) as s_off:
+        ev_off = len(s_off.exec(select(CrossingEvent)).all())
+    with Session(db_engine_on) as s_on:
+        ev_on = len(s_on.exec(select(CrossingEvent)).all())
+    assert ev_off == ev_on
 
+    # Telemetry log existence and contents
     assert trace_path.exists()
-    file_records = read_recent_traces_from_file(trace_path, limit=100)
-    assert len(file_records) == len(traces)
+    traces = eng_on.get_recent_telemetry()
+    assert len(traces) >= 3
+    assert traces[-1]["fps"] > 0
 
 
 def test_api_telemetry_recent_endpoint(tmp_path: Path) -> None:
@@ -223,12 +287,10 @@ def test_api_telemetry_recent_endpoint(tmp_path: Path) -> None:
     )
     client = TestClient(app)
 
-    # 1. When no active engine running and no file: returns empty list
     res = client.get("/v1/telemetry/recent")
     assert res.status_code == 200
     assert isinstance(res.json(), list)
 
-    # 2. Launch job to place mock in active_engines
     res_start = client.post(
         "/v1/jobs",
         json={
@@ -239,7 +301,6 @@ def test_api_telemetry_recent_endpoint(tmp_path: Path) -> None:
     assert res_start.status_code == 201
     created_job_id = res_start.json()["id"]
 
-    # 3. Query telemetry while engine is in active_engines
     res_tel = client.get(f"/v1/telemetry/recent?job_id={created_job_id}")
     assert res_tel.status_code == 200
     data = res_tel.json()

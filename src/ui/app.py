@@ -170,85 +170,113 @@ def api_fetch_telemetry(
         return []
 
 
-def compute_telemetry_health_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
+def compute_telemetry_health_summary(
+    records: list[dict[str, Any]],
+    reader_queue_capacity: int = 64,
+    alpr_queue_capacity: int = 128,
+) -> dict[str, Any]:
     """Compute aggregate latency, throughput, and queue depth health metrics from traces."""
     if not records:
         return {
+            "status": "idle",
+            "status_label": "⚪ Idle (No Telemetry)",
+            "instant_fps": 0.0,
+            "avg_fps": 0.0,
+            "avg_latency_ms": 0.0,
+            "p95_latency_ms": 0.0,
+            "reader_queue_depth": 0,
+            "alpr_queue_depth": 0,
+            "queue_occupancy_pct": 0.0,
+            "dropped_frames": 0,
+            "stage_means_ms": {},
             "mean_fps": 0.0,
             "mean_total_ms": 0.0,
-            "p95_total_ms": 0.0,
-            "mean_reader_q": 0.0,
-            "mean_alpr_q": 0.0,
             "total_dropped_frames": 0,
-            "stage_means_ms": {},
         }
 
-    fps_vals = [float(r.get("fps", 0.0)) for r in records if float(r.get("fps", 0.0)) > 0.0]
-    totals = [
-        float(r.get("stage_durations", {}).get("total_ms", 0.0))
+    latest = records[-1]
+    instant_fps = float(round(float(latest.get("fps", 0.0)), 2))
+    fps_list = [max(0.0, float(r.get("fps", 0.0))) for r in records]
+    avg_fps = float(round(float(np.mean(fps_list)), 2)) if fps_list else 0.0
+
+    lat_list = [
+        max(0.0, float(r.get("stage_durations", {}).get("total_ms", 0.0)))
         for r in records
-        if float(r.get("stage_durations", {}).get("total_ms", 0.0)) > 0.0
     ]
-    rq_vals = [int(r.get("reader_queue_depth", 0)) for r in records]
-    aq_vals = [int(r.get("alpr_queue_depth", 0)) for r in records]
-    dropped_vals = [int(r.get("dropped_frames", 0)) for r in records]
+    avg_latency_ms = float(round(float(np.mean(lat_list)), 2)) if lat_list else 0.0
+    p95_latency_ms = (
+        float(round(float(np.percentile(lat_list, 95)), 2)) if lat_list else 0.0
+    )
+
+    rq = max(0, int(latest.get("reader_queue_depth", 0)))
+    aq = max(0, int(latest.get("alpr_queue_depth", 0)))
+    total_cap = max(1, int(reader_queue_capacity) + int(alpr_queue_capacity))
+    occ_pct = float(round(min(100.0, ((rq + aq) / total_cap) * 100.0), 1))
+    dropped = max(0, int(latest.get("dropped_frames", 0)))
+
+    if instant_fps < 5.0 or dropped > 0:
+        status = "critical"
+        status_label = "🔴 Critical (Bottleneck / Frame Drops)"
+    elif (5.0 <= instant_fps < 15.0) or aq >= 64:
+        status = "degraded"
+        status_label = "🟡 Degraded (Queueing / Below 15 FPS)"
+    else:
+        status = "healthy"
+        status_label = "🟢 Healthy (Real-time)"
 
     stage_keys = ("decode_ms", "detect_ms", "track_analytics_ms", "alpr_ms", "blur_ms")
     stage_means: dict[str, float] = {}
     for sk in stage_keys:
         svs = [
-            float(r.get("stage_durations", {}).get(sk, 0.0))
+            max(0.0, float(r.get("stage_durations", {}).get(sk, 0.0)))
             for r in records
             if sk in r.get("stage_durations", {})
         ]
         stage_means[sk] = float(round(float(np.mean(svs)), 2)) if svs else 0.0
 
-    mean_fps = float(round(float(np.mean(fps_vals)), 2)) if fps_vals else 0.0
-    mean_total = float(round(float(np.mean(totals)), 2)) if totals else 0.0
-    p95_total = float(round(float(np.percentile(totals, 95)), 2)) if totals else 0.0
-
     return {
-        "mean_fps": mean_fps,
-        "mean_total_ms": mean_total,
-        "p95_total_ms": p95_total,
-        "mean_reader_q": float(round(float(np.mean(rq_vals)), 2)) if rq_vals else 0.0,
-        "mean_alpr_q": float(round(float(np.mean(aq_vals)), 2)) if aq_vals else 0.0,
-        "total_dropped_frames": max(dropped_vals) if dropped_vals else 0,
+        "status": status,
+        "status_label": status_label,
+        "instant_fps": instant_fps,
+        "avg_fps": avg_fps,
+        "avg_latency_ms": avg_latency_ms,
+        "p95_latency_ms": p95_latency_ms,
+        "reader_queue_depth": rq,
+        "alpr_queue_depth": aq,
+        "queue_occupancy_pct": occ_pct,
+        "dropped_frames": dropped,
         "stage_means_ms": stage_means,
+        "mean_fps": avg_fps,
+        "mean_total_ms": avg_latency_ms,
+        "total_dropped_frames": dropped,
     }
 
 
 def format_stage_latency_dataframe(records: list[dict[str, Any]]) -> pd.DataFrame:
     """Transform telemetry records into a pandas DataFrame suitable for chart visualization."""
-    cols = [
-        "frame_idx",
-        "decode_ms",
-        "detect_ms",
-        "track_analytics_ms",
-        "alpr_ms",
-        "blur_ms",
-        "total_ms",
-        "fps",
-    ]
+    cols = ["decode_ms", "detect_ms", "track_analytics_ms", "alpr_ms", "blur_ms"]
     if not records:
         return pd.DataFrame(columns=cols)
 
     rows: list[dict[str, Any]] = []
+    indices: list[int] = []
     for r in records:
         sd = r.get("stage_durations", {})
+        indices.append(int(r.get("frame_idx", 0)))
         rows.append(
             {
-                "frame_idx": int(r.get("frame_idx", 0)),
-                "decode_ms": float(sd.get("decode_ms", 0.0)),
-                "detect_ms": float(sd.get("detect_ms", 0.0)),
-                "track_analytics_ms": float(sd.get("track_analytics_ms", 0.0)),
-                "alpr_ms": float(sd.get("alpr_ms", 0.0)),
-                "blur_ms": float(sd.get("blur_ms", 0.0)),
-                "total_ms": float(sd.get("total_ms", 0.0)),
-                "fps": float(r.get("fps", 0.0)),
+                "decode_ms": max(0.0, float(round(float(sd.get("decode_ms", 0.0)), 2))),
+                "detect_ms": max(0.0, float(round(float(sd.get("detect_ms", 0.0)), 2))),
+                "track_analytics_ms": max(
+                    0.0, float(round(float(sd.get("track_analytics_ms", 0.0)), 2))
+                ),
+                "alpr_ms": max(0.0, float(round(float(sd.get("alpr_ms", 0.0)), 2))),
+                "blur_ms": max(0.0, float(round(float(sd.get("blur_ms", 0.0)), 2))),
             }
         )
-    return pd.DataFrame(rows, columns=cols)
+    df = pd.DataFrame(rows, index=indices, columns=cols)
+    df.index.name = "frame_idx"
+    return df
 
 
 def bgr_to_rgb(image_bgr: np.ndarray) -> np.ndarray:
@@ -419,26 +447,26 @@ def render_dashboard() -> None:
         if st.button("Refresh Now", use_container_width=True):
             st.rerun()
 
-    # 3. Main Header & Tabs
+    # 3. Main Header & KPI Cards
     st.title("🚦 ThaiTraffic Vision Analytics Dashboard")
     active_id = st.session_state["active_job_id"]
 
-    tab_live, tab_health = st.tabs(["🎥 Live Analytics", "📈 System Health & Observability"])
+    events = api_fetch_events(client, internal_url, job_id=active_id, limit=300)
+    plates = api_fetch_plates(client, internal_url, job_id=active_id, limit=20)
+    kpis = compute_summary_metrics(events, plates)
+
+    m1, m2, m3, m4, m5 = st.columns(5)
+    m1.metric("Vehicles Counted", kpis["total_crossings"])
+    m2.metric("Avg Speed (km/h)", kpis["avg_speed_kmh"])
+    m3.metric("Stationary Alerts", kpis["total_stops"])
+    m4.metric("Plates Read", kpis["total_plates"])
+    m5.metric("Needs Review", kpis["needs_review_count"], delta_color="inverse")
+
+    st.divider()
+
+    tab_live, tab_health = st.tabs(["🎥 Live Traffic & ALPR", "🩺 System Health & Telemetry"])
 
     with tab_live:
-        events = api_fetch_events(client, internal_url, job_id=active_id, limit=300)
-        plates = api_fetch_plates(client, internal_url, job_id=active_id, limit=20)
-        kpis = compute_summary_metrics(events, plates)
-
-        m1, m2, m3, m4, m5 = st.columns(5)
-        m1.metric("Vehicles Counted", kpis["total_crossings"])
-        m2.metric("Avg Speed (km/h)", kpis["avg_speed_kmh"])
-        m3.metric("Stationary Alerts", kpis["total_stops"])
-        m4.metric("Plates Read", kpis["total_plates"])
-        m5.metric("Needs Review", kpis["needs_review_count"], delta_color="inverse")
-
-        st.divider()
-
         # 4. Middle Section: Live Stream & Analytics Chart
         col_left, col_right = st.columns([3, 2])
         with col_left:
@@ -527,41 +555,68 @@ def render_dashboard() -> None:
             st.info("No license plate recognition records found.")
 
     with tab_health:
-        st.subheader("📈 Real-Time Engine Observability & Latency Breakdown")
-        tel_records = api_fetch_telemetry(client, internal_url, job_id=active_id, limit=100)
-        tel_health = compute_telemetry_health_summary(tel_records)
-        df_latency = format_stage_latency_dataframe(tel_records)
+        traces = api_fetch_telemetry(client, internal_url, job_id=active_id, limit=100)
+        health = compute_telemetry_health_summary(traces)
+        st.subheader(f"System Status: {health['status_label']}")
 
         h1, h2, h3, h4 = st.columns(4)
-        h1.metric("Mean Pipeline FPS", f"{tel_health['mean_fps']:.1f}")
-        h2.metric("Mean Frame Latency", f"{tel_health['mean_total_ms']:.1f} ms")
-        h3.metric("P95 Frame Latency", f"{tel_health['p95_total_ms']:.1f} ms")
-        h4.metric("Dropped Frames", tel_health["total_dropped_frames"], delta_color="inverse")
+        h1.metric(
+            "Instant / Avg FPS",
+            f"{health['instant_fps']:.1f}",
+            f"Avg: {health['avg_fps']:.1f} FPS",
+        )
+        h2.metric(
+            "Mean / p95 Latency",
+            f"{health['avg_latency_ms']:.1f} ms",
+            f"p95: {health['p95_latency_ms']:.1f} ms",
+            delta_color="inverse",
+        )
+        h3.metric(
+            "Queue Occupancy",
+            f"{health['queue_occupancy_pct']:.1f}%",
+            f"Reader: {health['reader_queue_depth']} | ALPR: {health['alpr_queue_depth']}",
+        )
+        h4.metric("Dropped Frames", health["dropped_frames"], delta_color="inverse")
 
         st.divider()
-        st.subheader("⏱️ Stage Latency Breakdown (ms)")
-        if not df_latency.empty:
-            st.line_chart(
-                df_latency.set_index("frame_idx")[
-                    ["decode_ms", "detect_ms", "track_analytics_ms", "alpr_ms", "blur_ms"]
-                ],
-                height=280,
+
+        if traces:
+            hc1, hc2 = st.columns(2)
+            df_overview = pd.DataFrame(
+                [
+                    {
+                        "frame_idx": int(r.get("frame_idx", 0)),
+                        "fps": max(0.0, float(r.get("fps", 0.0))),
+                        "active_tracks": max(0, int(r.get("active_tracks", 0))),
+                        "reader_queue_depth": max(0, int(r.get("reader_queue_depth", 0))),
+                        "alpr_queue_depth": max(0, int(r.get("alpr_queue_depth", 0))),
+                        "dropped_frames": max(0, int(r.get("dropped_frames", 0))),
+                    }
+                    for r in traces
+                ]
+            ).set_index("frame_idx")
+
+            with hc1:
+                st.markdown("**📈 Real-time Throughput (FPS) & Active Tracks**")
+                st.line_chart(df_overview[["fps", "active_tracks"]], height=240)
+
+            with hc2:
+                st.markdown("**📥 Queue Depth & Dropped Frames**")
+                st.area_chart(
+                    df_overview[
+                        ["reader_queue_depth", "alpr_queue_depth", "dropped_frames"]
+                    ],
+                    height=240,
+                )
+
+            st.markdown("**⏱️ Stage Latency Breakdown (ms per frame)**")
+            df_stage = format_stage_latency_dataframe(traces)
+            st.bar_chart(df_stage, height=260)
+        else:
+            st.info(
+                "No telemetry trace records available yet. "
+                "Start a job to monitor real-time system health."
             )
-        else:
-            st.caption("No telemetry trace records available yet.")
-
-        st.divider()
-        q1, q2 = st.columns(2)
-        with q1:
-            st.metric("Mean Reader Queue Depth", f"{tel_health['mean_reader_q']:.1f}")
-        with q2:
-            st.metric("Mean ALPR Worker Queue Depth", f"{tel_health['mean_alpr_q']:.1f}")
-
-        st.subheader("📋 Recent Frame Traces")
-        if not df_latency.empty:
-            st.dataframe(df_latency.tail(20), use_container_width=True, hide_index=True)
-        else:
-            st.info("No frame trace records collected.")
 
     if auto_refresh and active_id:
         import time

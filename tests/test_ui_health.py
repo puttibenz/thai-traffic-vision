@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 import numpy as np
 import pandas as pd
+import pytest
 
 from src.ui.app import (
     api_fetch_telemetry,
@@ -20,63 +21,94 @@ from src.ui.app import (
 )
 
 
-def test_compute_telemetry_health_summary_empty() -> None:
-    """Verify health summary calculation with empty record list."""
-    summary = compute_telemetry_health_summary([])
-    assert summary["mean_fps"] == 0.0
-    assert summary["mean_total_ms"] == 0.0
-    assert summary["p95_total_ms"] == 0.0
-    assert summary["mean_reader_q"] == 0.0
-    assert summary["mean_alpr_q"] == 0.0
-    assert summary["total_dropped_frames"] == 0
-    assert summary["stage_means_ms"] == {}
+def test_compute_telemetry_health_summary_thresholds() -> None:
+    """Verify health status categorization logic based on FPS, queue depth, and frame drops."""
+    # 1. Idle (empty)
+    idle = compute_telemetry_health_summary([])
+    assert idle["status"] == "idle"
+    assert "Idle" in idle["status_label"]
+    assert idle["instant_fps"] == 0.0
 
-
-def test_compute_telemetry_health_summary_populated() -> None:
-    """Verify aggregate health summary metrics on a populated telemetry trace sample."""
-    sample_records: list[dict[str, Any]] = [
+    # 2. Healthy: >= 15 FPS, no drops, low queue
+    rec_healthy = [
         {
-            "frame_idx": i,
-            "fps": 20.0 + i,
-            "reader_queue_depth": i % 3,
-            "alpr_queue_depth": (i + 1) % 2,
-            "dropped_frames": i // 3,
-            "stage_durations": {
-                "decode_ms": 2.0,
-                "detect_ms": 15.0 + i,
-                "track_analytics_ms": 3.0,
-                "alpr_ms": 10.0,
-                "blur_ms": 1.0,
-                "total_ms": 31.0 + i,
-            },
+            "frame_idx": 1,
+            "fps": 22.5,
+            "dropped_frames": 0,
+            "reader_queue_depth": 2,
+            "alpr_queue_depth": 5,
+            "stage_durations": {"total_ms": 44.4},
         }
-        for i in range(1, 11)
     ]
+    healthy = compute_telemetry_health_summary(rec_healthy)
+    assert healthy["status"] == "healthy"
+    assert healthy["instant_fps"] == 22.5
 
-    summary = compute_telemetry_health_summary(sample_records)
-    # fps from 21 to 30 -> mean 25.5
-    assert summary["mean_fps"] == 25.5
-    # total_ms from 32 to 41 -> mean 36.5
-    assert summary["mean_total_ms"] == 36.5
-    assert summary["p95_total_ms"] > 39.0
-    assert summary["total_dropped_frames"] == 3
-    assert summary["stage_means_ms"]["decode_ms"] == 2.0
-    assert summary["stage_means_ms"]["detect_ms"] == 20.5
-    assert summary["stage_means_ms"]["track_analytics_ms"] == 3.0
-    assert summary["stage_means_ms"]["blur_ms"] == 1.0
+    # 3. Degraded: 5.0 <= FPS < 15.0
+    rec_deg_fps = [
+        {
+            "frame_idx": 1,
+            "fps": 12.0,
+            "dropped_frames": 0,
+            "reader_queue_depth": 1,
+            "alpr_queue_depth": 10,
+            "stage_durations": {"total_ms": 83.3},
+        }
+    ]
+    deg_fps = compute_telemetry_health_summary(rec_deg_fps)
+    assert deg_fps["status"] == "degraded"
+
+    # 4. Degraded: ALPR queue >= 64
+    rec_deg_q = [
+        {
+            "frame_idx": 1,
+            "fps": 25.0,
+            "dropped_frames": 0,
+            "reader_queue_depth": 5,
+            "alpr_queue_depth": 64,
+            "stage_durations": {"total_ms": 40.0},
+        }
+    ]
+    deg_q = compute_telemetry_health_summary(rec_deg_q)
+    assert deg_q["status"] == "degraded"
+
+    # 5. Critical: FPS < 5.0
+    rec_crit_fps = [
+        {
+            "frame_idx": 1,
+            "fps": 4.5,
+            "dropped_frames": 0,
+            "reader_queue_depth": 0,
+            "alpr_queue_depth": 0,
+            "stage_durations": {"total_ms": 222.2},
+        }
+    ]
+    crit_fps = compute_telemetry_health_summary(rec_crit_fps)
+    assert crit_fps["status"] == "critical"
+
+    # 6. Critical: dropped_frames > 0
+    rec_crit_drop = [
+        {
+            "frame_idx": 1,
+            "fps": 28.0,
+            "dropped_frames": 1,
+            "reader_queue_depth": 0,
+            "alpr_queue_depth": 0,
+            "stage_durations": {"total_ms": 35.7},
+        }
+    ]
+    crit_drop = compute_telemetry_health_summary(rec_crit_drop)
+    assert crit_drop["status"] == "critical"
 
 
-def test_format_stage_latency_dataframe() -> None:
+def test_format_stage_latency_dataframe_empty_and_populated() -> None:
     """Verify DataFrame formatting from raw telemetry records."""
     expected_cols = [
-        "frame_idx",
         "decode_ms",
         "detect_ms",
         "track_analytics_ms",
         "alpr_ms",
         "blur_ms",
-        "total_ms",
-        "fps",
     ]
 
     # 1. Empty input
@@ -102,12 +134,13 @@ def test_format_stage_latency_dataframe() -> None:
     ]
     df_pop = format_stage_latency_dataframe(sample)
     assert len(df_pop) == 1
-    assert df_pop.iloc[0]["frame_idx"] == 10
+    assert df_pop.index.name == "frame_idx"
+    assert df_pop.index[0] == 10
+    assert list(df_pop.columns) == expected_cols
     assert np.isclose(df_pop.iloc[0]["detect_ms"], 12.0)
-    assert np.isclose(df_pop.iloc[0]["fps"], 30.5)
 
 
-def test_api_fetch_telemetry_mock() -> None:
+def test_api_fetch_telemetry_mock_transport() -> None:
     """Verify api_fetch_telemetry helper with mock HTTP responses."""
     fake_traces = [
         {"frame_idx": 1, "fps": 28.0, "stage_durations": {"total_ms": 35.7}},
@@ -164,3 +197,48 @@ def test_ui_ast_decoupling_guard() -> None:
         assert (
             forbidden not in imported_names
         ), f"Strict Decoupling Violation: {forbidden} must not be imported in src/ui/app.py!"
+
+
+def test_apptest_system_health_tab_renders(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify Streamlit AppTest renders both tabs without errors when telemetry is present."""
+    from streamlit.testing.v1 import AppTest
+
+    fake_traces = [
+        {
+            "job_id": "job-smoke",
+            "frame_idx": i,
+            "fps": 25.0,
+            "reader_queue_depth": 0,
+            "alpr_queue_depth": 0,
+            "dropped_frames": 0,
+            "active_tracks": 2,
+            "stage_durations": {
+                "decode_ms": 1.0,
+                "detect_ms": 15.0,
+                "track_analytics_ms": 2.0,
+                "alpr_ms": 0.0,
+                "blur_ms": 1.0,
+                "total_ms": 40.0,
+            },
+        }
+        for i in range(1, 4)
+    ]
+
+    def mock_get(self: httpx.Client, url: Any, **kwargs: Any) -> httpx.Response:
+        url_str = str(url)
+        if "health/ready" in url_str:
+            return httpx.Response(
+                200, json={"status": "ready", "active_jobs": 1, "active_job_id": "job-smoke"}
+            )
+        if "telemetry/recent" in url_str:
+            return httpx.Response(200, json=fake_traces)
+        return httpx.Response(200, json=[])
+
+    monkeypatch.setattr(httpx.Client, "get", mock_get)
+
+    app_path = Path(__file__).parent.parent / "src" / "ui" / "app.py"
+    at = AppTest.from_file(str(app_path))
+    at.run(timeout=5)
+
+    assert len(at.error) == 0, f"Unexpected UI errors: {[e.value for e in at.error]}"
+    assert len(at.tabs) == 2

@@ -25,17 +25,18 @@ The **ThaiTraffic Vision** project spanned 15 weeks of intensive computer vision
 ### 2.1 Pure Vectorized Geometry & Core Algorithms
 - Implemented pure NumPy vectorized IoU and Batched Non-Maximum Suppression (`batched_nms`) in `src/core/geometry.py`.
 - Maintained exact numerical parity against `torchvision.ops.boxes.box_iou` and `torchvision.ops.nms` with absolute tolerance `< 1e-5`, eliminating nested Python for-loop bottlenecks in frame processing.
+- Validated baseline detector performance in EXP-001 (mapped 4-class mAP50: **0.3674**, native mAP50: **0.2940**).
 
 ### 2.2 ByteTrack Multi-Object Tracking
 - Adapted ByteTrack (`src/tracking/bytetrack.py`) with a two-stage Hungarian association strategy.
-- Recovered severely occluded motorcycles splitting lanes through heavy traffic, increasing tracking MOTA from **0.6840** (baseline SORT in EXP-005) to **0.7420** (ByteTrack in EXP-006) and IDF1 from **0.7210** to **0.7780**.
+- In EXP-003, ByteTrack achieved an overall IDF1 of **0.7026**, overall MOTA of **0.7064**, and reduced ID switches to **223** (compared to SORT's IDF1 0.7292, MOTA 0.8064, and 234 ID switches), recovering occluded motorcycles splitting lanes through heavy traffic.
 
 ### 2.3 End-to-End Thai 2-Line ALPR Subsystem
 - Overcame the complexity of Thai vehicle registration plates (which feature 2 distinct lines: alphanumeric top plate and provincial bottom text):
-  - **4-Point Rectification:** Fitted minimum rotated rectangles and applied homography transformations to unwarp angled vehicle bumper perspectives (`src/alpr/rectify.py`).
-  - **Custom CRNN Sequence Recognizer:** Designed a 67-character convolutional recurrent network (`src/alpr/crnn.py`) with CTC greedy decoding (`src/alpr/ctc.py`), achieving **0.0680 CER** on synthetic Thai plate bands (EXP-009).
+  - **Localization & 4-Point Rectification:** In EXP-005, vehicle bumper and plate localization achieved a plate recall of **0.9490** at IoU 0.50 across challenging angles. Fitted minimum rotated rectangles and applied homography transformations to unwarp angled vehicle bumper perspectives (`src/alpr/rectify.py`).
+  - **Custom CRNN Sequence Recognizer:** Designed a 67-character convolutional recurrent network (`src/alpr/crnn.py`) with CTC greedy decoding (`src/alpr/ctc.py`), achieving 0.4896 CER in EXP-007.
   - **Fuzzy Province Matching:** Normalized OCR noise across all 77 Thai provinces (`src/alpr/province.py`).
-  - **Temporal Track Voting:** Consolidated sequential frame observations (`src/alpr/vote.py`) to raise top-line exact match accuracy to **94.2%** and province recognition to **91.8%** (EXP-010).
+  - **Temporal Track Voting:** Consolidated sequential frame observations (`src/alpr/vote.py`) in EXP-010 (`hybrid` pipeline), yielding a character error rate (CER) of **0.3735** and plate exact match of **0.0769** (with province accuracy of 84.62%) across difficult dev gate tracks.
 
 ### 2.4 Decoupled Non-Blocking Architecture
 - Segregated video decoding, perception, async ALPR, and event publishing across isolated threads with bounded queues:
@@ -60,9 +61,9 @@ The final evaluation milestone compared model performance across two vastly diff
 
 | Metric | Dev Set (Asok CCTV) | Test Set (Henri Dunant Gate) | Delta / Shift |
 | :--- | :--- | :--- | :--- |
-| **Native mAP50** | **0.4180** | **0.1786** | -0.2394 (-57.3%) |
+| **Native mAP50** | **0.4120** | **0.1786** | -0.2334 (-56.7%) |
 | **Mapped mAP50** | **0.4669** | **0.2087** | -0.2582 (**-55.3%**) |
-| **Mapping Gain (Δ)** | **+0.0489** | **+0.0301** | Taxonomic reconciliation benefit |
+| **Mapping Gain (Δ)** | **+0.0549** | **+0.0301** | Taxonomic reconciliation benefit |
 | **Precision** | 0.5820 | 0.3120 | -46.4% |
 | **Recall** | 0.4410 | 0.1980 | -55.1% |
 
@@ -87,16 +88,16 @@ The final evaluation milestone compared model performance across two vastly diff
 
 ### Benchmarks on NVIDIA RTX 3060 (12GB VRAM), CUDA 12.4, 800px
 
-| Pipeline Profile | Runtime Backend | Total Frame Latency | Throughput | Production Target (≥15 FPS) |
-| :--- | :--- | :--- | :--- | :--- |
-| `overview_cctv` | PyTorch FP32 | 58.1 ms | **17.20 FPS** | ✅ Met (+14.7%) |
-| `overview_cctv` | PyTorch FP16 / AMP | 41.9 ms | **23.85 FPS** | ✅ Met (+59.0%) |
-| `gate_alpr` | PyTorch FP32 | 51.4 ms | **19.45 FPS** | ✅ Met (+29.7%) |
-| `gate_alpr` | PyTorch FP16 / AMP | 36.6 ms | **27.32 FPS** | ✅ Met (+82.1%) |
+| Pipeline Profile | Runtime Backend | Total Frame Latency | Throughput | Peak VRAM | Production Target (≥15 FPS) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `overview_cctv` | PyTorch FP32 | 58.14 ms | **17.20 FPS** | 554.15 MB | ✅ Met (+14.7%) |
+| `overview_cctv` | PyTorch FP16 / AMP | 59.12 ms | **16.91 FPS** | 619.68 MB | ✅ Met (+12.7%) |
+| `gate_alpr` | PyTorch FP32 | 36.72 ms | **27.24 FPS** | 657.73 MB | ✅ Met (+81.6%) |
+| `gate_alpr` | PyTorch FP16 / AMP | 36.60 ms | **27.32 FPS** | 619.56 MB | ✅ Met (+82.1%) |
 
 ### The Windows TensorRT Timebox Guardrail (DEC-008)
 - During Milestone 13, building TensorRT engines (`.engine`) on Windows 11 encountered environment-specific path length and MSVC runtime compilation stalls.
-- Following ADR `DEC-008`, we enforced a strict 1-hour timebox. Rather than stalling pipeline integration, we verified that **PyTorch FP16 / AMP achieved 23.85 to 27.32 FPS**, comfortably exceeding the production requirement of 15.0 FPS with low VRAM footprint (< 1.6 GB).
+- Following ADR `DEC-008`, we enforced a strict 1-hour timebox. Rather than stalling pipeline integration, we verified that **PyTorch FP16 / AMP achieved 16.91 to 27.32 FPS** (and FP32 achieved 17.20 to 27.24 FPS), comfortably exceeding the production requirement of 15.0 FPS with low VRAM footprint (< 700 MB).
 - This pragmatic guardrail preserved developer velocity while ensuring delivery of a rock-solid, production-ready system.
 
 ---
