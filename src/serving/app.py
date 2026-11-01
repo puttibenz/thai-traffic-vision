@@ -7,12 +7,14 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
+import yaml
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, text
 
 from src.pipeline.engine import PipelineEngine
+from src.pipeline.telemetry import read_recent_traces_from_file
 from src.serving.db import (
     create_job,
     get_active_running_job,
@@ -63,6 +65,18 @@ def create_app(
             yield session
 
     active_engines: dict[str, PipelineEngine] = {}
+
+    default_trace_path = "runs/traces.jsonl"
+    cfg_p = Path(pipeline_config_path)
+    if cfg_p.exists():
+        try:
+            with open(cfg_p, encoding="utf-8") as f:
+                c = yaml.safe_load(f) or {}
+                default_trace_path = c.get("telemetry", {}).get(
+                    "trace_path", "runs/traces.jsonl"
+                )
+        except Exception:
+            pass
 
     def default_engine_factory(**kwargs: Any) -> PipelineEngine:
         return PipelineEngine(**kwargs)
@@ -291,6 +305,31 @@ def create_app(
         return StreamingResponse(
             mjpeg_stream_generator(eng, max_frames=max_frames),
             media_type="multipart/x-mixed-replace; boundary=frame",
+        )
+
+    @app.get("/v1/telemetry/recent")
+    def get_recent_telemetry_endpoint(
+        job_id: str | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        """Retrieve recent telemetry trace records from active engine or trace log file."""
+        bounded_limit = max(1, min(int(limit), 300))
+        if job_id is not None and job_id in active_engines:
+            eng = active_engines[job_id]
+            if hasattr(eng, "get_recent_telemetry"):
+                records = eng.get_recent_telemetry(limit=bounded_limit)
+                if isinstance(records, list) and len(records) > 0:
+                    return records
+
+        if job_id is None and active_engines:
+            for eng in active_engines.values():
+                if getattr(eng, "is_running", False) and hasattr(eng, "get_recent_telemetry"):
+                    records = eng.get_recent_telemetry(limit=bounded_limit)
+                    if isinstance(records, list) and len(records) > 0:
+                        return records
+
+        return read_recent_traces_from_file(
+            default_trace_path, limit=bounded_limit, job_id=job_id
         )
 
     return app

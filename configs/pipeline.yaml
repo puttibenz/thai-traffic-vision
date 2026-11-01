@@ -42,3 +42,10 @@ video:
 privacy:
   blur_strength: 31
   bumper_fallback_ratio: 0.35
+
+telemetry:
+  enabled: true
+  trace_path: "runs/traces.jsonl"
+  flush_every_n: 10
+  max_memory_records: 300
+

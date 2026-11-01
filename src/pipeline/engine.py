@@ -6,6 +6,7 @@ import json
 import logging
 import queue
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -38,6 +39,7 @@ from src.pipeline.events import (
     StopEventPayload,
 )
 from src.pipeline.privacy import blur_plates, compute_bumper_fallback_box
+from src.pipeline.telemetry import TelemetryRecorder
 from src.serving.db import update_job_status
 from src.tracking.bytetrack import ByteTracker
 
@@ -67,6 +69,8 @@ class PipelineEngine:
         ) = None,
         backend_override: str | None = None,
         device_override: str | None = None,
+        enable_telemetry: bool | None = None,
+        trace_path_override: str | Path | None = None,
     ) -> None:
         """Initialize PipelineEngine.
 
@@ -178,6 +182,22 @@ class PipelineEngine:
         priv_cfg = self.cfg.get("privacy", {})
         self.blur_strength = int(priv_cfg.get("blur_strength", 31))
         self.bumper_fallback_ratio = float(priv_cfg.get("bumper_fallback_ratio", 0.35))
+
+        # Telemetry Configuration & Recorder
+        tel_cfg = self.cfg.get("telemetry", {})
+        tel_enabled = (
+            bool(tel_cfg.get("enabled", True))
+            if enable_telemetry is None
+            else bool(enable_telemetry)
+        )
+        tel_path = trace_path_override or tel_cfg.get("trace_path", "runs/traces.jsonl")
+        self.telemetry = TelemetryRecorder(
+            trace_path=tel_path,
+            enabled=tel_enabled,
+            flush_every_n=int(tel_cfg.get("flush_every_n", 10)),
+            max_memory_records=int(tel_cfg.get("max_memory_records", 300)),
+        )
+        self._last_alpr_ms: float = 0.0
 
         # Detector Configuration & Model Loading
         self.det_model_path = str(det_cfg.get("model_path", "models/yolo11s_thai_v2.pt"))
@@ -453,19 +473,25 @@ class PipelineEngine:
         frame_idx = 0
         try:
             while not self._stop_event.is_set():
+                t_read_start = time.perf_counter()
                 ret, frame_bgr, ts = self.reader.read(timeout=0.2)
+                t_decode_ms = (time.perf_counter() - t_read_start) * 1000.0
                 if not ret or frame_bgr is None:
                     if not self.reader.is_alive:
                         break
                     continue
 
+                t_frame_start = time.perf_counter()
                 frame_idx += 1
                 self._processed_frames = frame_idx
 
                 # 1. Detection
+                t0_det = time.perf_counter()
                 dets = self._run_detector(frame_bgr)
+                t_detect_ms = (time.perf_counter() - t0_det) * 1000.0
 
-                # 2. Tracking
+                # 2. Tracking & Analytics
+                t0_trk = time.perf_counter()
                 tracks = self.tracker.update(dets)
 
                 # 3. Speed Estimation
@@ -514,6 +540,7 @@ class PipelineEngine:
                                 timestamp=ts,
                             )
                         )
+                t_track_analytics_ms = (time.perf_counter() - t0_trk) * 1000.0
 
                 # 6. Async ALPR Dispatch
                 if self.alpr_enabled and (frame_idx % self.sample_interval == 0):
@@ -564,6 +591,7 @@ class PipelineEngine:
                                         pass
 
                 # 7. Render Preview Frame with Privacy Blur
+                t0_blur = time.perf_counter()
                 vis = frame_bgr.copy()
                 h_img, w_img = vis.shape[:2]
                 if self.privacy_mode:
@@ -618,6 +646,39 @@ class PipelineEngine:
 
                 with self._frame_lock:
                     self._latest_frame = vis
+                t_blur_ms = (time.perf_counter() - t0_blur) * 1000.0
+
+                t_total_ms = (time.perf_counter() - t_frame_start) * 1000.0 + t_decode_ms
+                with self._cache_lock:
+                    last_alpr_ms = self._last_alpr_ms
+
+                stage_durations = {
+                    "decode_ms": float(t_decode_ms),
+                    "detect_ms": float(t_detect_ms),
+                    "track_analytics_ms": float(t_track_analytics_ms),
+                    "alpr_ms": float(last_alpr_ms),
+                    "blur_ms": float(t_blur_ms),
+                    "total_ms": float(t_total_ms),
+                }
+
+                reader_q = (
+                    self.reader._queue.qsize()
+                    if hasattr(self.reader, "_queue") and hasattr(self.reader._queue, "qsize")
+                    else 0
+                )
+                alpr_q = self._alpr_queue.qsize() if hasattr(self._alpr_queue, "qsize") else 0
+                dropped_f = getattr(self.reader, "dropped_frames_count", 0)
+
+                self.telemetry.record_frame(
+                    job_id=self.job_id,
+                    frame_idx=frame_idx,
+                    timestamp=ts,
+                    stage_durations=stage_durations,
+                    reader_queue_depth=reader_q,
+                    alpr_queue_depth=alpr_q,
+                    active_tracks=len(tracks),
+                    dropped_frames=dropped_f,
+                )
 
             # Mark job complete if finished normally
             if self.db_engine is not None and not self._stop_event.is_set():
@@ -643,6 +704,10 @@ class PipelineEngine:
                 except Exception:
                     pass
         finally:
+            try:
+                self.telemetry.flush()
+            except Exception as tel_err:
+                logger.warning("Failed to flush telemetry on perception loop exit: %s", tel_err)
             self._is_running = False
 
     def _alpr_worker_loop(self) -> None:
@@ -659,6 +724,7 @@ class PipelineEngine:
                 break
 
             track_id, frame_idx, ts, veh_box, crop = item
+            t_alpr_start = time.perf_counter()
             try:
                 plate_text = ""
                 ocr_conf = 0.0
@@ -851,6 +917,21 @@ class PipelineEngine:
                         )
             except Exception as e:
                 logger.error("ALPR worker processing exception: %s", e)
+            finally:
+                elapsed_alpr_ms = (time.perf_counter() - t_alpr_start) * 1000.0
+                with self._cache_lock:
+                    self._last_alpr_ms = elapsed_alpr_ms
+
+    def get_recent_telemetry(self, limit: int = 100) -> list[dict[str, Any]]:
+        """Retrieve recent in-memory frame telemetry records.
+
+        Args:
+            limit: Maximum number of recent records to return.
+
+        Returns:
+            List of telemetry record dictionaries.
+        """
+        return self.telemetry.get_recent(limit=limit, job_id=self.job_id)
 
     def stop(self, timeout: float = 5.0) -> None:
         """Gracefully stop reader, perception loop, ALPR worker, and event dispatcher."""
@@ -870,6 +951,11 @@ class PipelineEngine:
         if self._alpr_thread is not None and self._alpr_thread.is_alive():
             self._alpr_thread.join(timeout=timeout)
             self._alpr_thread = None
+
+        try:
+            self.telemetry.flush()
+        except Exception as tel_err:
+            logger.warning("Failed to flush telemetry on stop: %s", tel_err)
 
         if self.dispatcher is not None:
             self.dispatcher.flush(timeout=timeout)
